@@ -1,0 +1,60 @@
+{
+  "mainGate": {
+    "x": -65.2,
+    "z": 95.5,
+    "yawDeg": -18,
+    "spanM": 6.8,
+    "crownM": 6.8,
+    "wicketM": 1.45,
+    "openDeg": 84,
+    "spawnDistanceM": 6.5
+  },
+  "guardCabin": {
+    "x": -64.5514571388081,
+    "z": 43.81392187186992,
+    "yawOffsetDeg": 0,
+    "widthM": 1.84,
+    "lengthM": 4.6,
+    "heightM": 3,
+    "baseM": 0.52,
+    "replaceDraftId": "1cb0caa3-d163-4b51-a397-ba1ad39fddd4"
+  },
+  "fieldFence": {
+    "heightM": 2.45,
+    "postSpacingM": 2.6,
+    "baseHeightM": 0.61,
+    "baseWidthM": 0.3,
+    "gateOpenings": []
+  },
+  "chinarDefaults": {
+    "heightsM": [
+      22.5,
+      21,
+      22
+    ],
+    "canopyRadiusM": [
+      8.5,
+      8,
+      8.5
+    ],
+    "trunkRadiusM": 1.33,
+    "clusters": 410
+  },
+  "entranceRoadId": "feec489b-b576-476a-b5cb-34aa2582b61e",
+  "westPathId": "36d3267b-792b-4039-a966-80bbbda2e85a",
+  "entryBooth": {
+    "x": -69.14042267881304,
+    "z": 87.94482637687734,
+    "yawOffsetDeg": 0,
+    "widthM": 1.4,
+    "lengthM": 2.4,
+    "heightM": 2.3,
+    "baseM": 0.52
+  },
+  "revision": 8,
+  "sideGate": {
+    "stationM": 28.2,
+    "openingM": 3.2,
+    "swingDeg": 80
+  }
+}
