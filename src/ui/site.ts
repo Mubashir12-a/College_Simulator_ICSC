@@ -147,7 +147,7 @@ export function siteEditor(scene:T.Scene,ui:ReturnType<typeof hud>,anisotropy:nu
   }
   window.addEventListener("keydown",keyboard);
   open();
-  return {heritage:manager.heritage,garden:manager.garden,curb:manager.curb,entries:manager.entries,subscribe:manager.subscribe,click,getGroundElevationAt:manager.getGroundElevationAt,
+  return {setAcademicBuildings:manager.setAcademicBuildings,heritage:manager.heritage,setHeritageVisible:manager.setHeritageVisible,garden:manager.garden,curb:manager.curb,entries:manager.entries,subscribe:manager.subscribe,click,getGroundElevationAt:manager.getGroundElevationAt,
     visible(value:boolean,walking=false){
       active=tracer.group.visible=value;
       manager.markers.visible=!walking;

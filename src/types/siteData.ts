@@ -11,7 +11,7 @@ export interface SiteFeature {
   curbHeightM?:number;
 }
 export interface SiteData {
-  version:9;
+  version:11;
   units:"meters";
   features:SiteFeature[];
 }

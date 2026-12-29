@@ -44,34 +44,7 @@ export function landmarkMaterials(anisotropy:number){
       c.fill();
     }
   });
-  const leaves=tile("transparent",c=>{
-    // Branchlets taper outwards. Serrations break up the five palmate lobes.
-    for(let branch=0;branch<17;branch++){
-      c.save();
-      c.translate(256,256);
-      c.rotate(branch*2.4);
-      const length=135+random()*77;
-      c.strokeStyle="#6c694a";c.lineWidth=3;
-      c.beginPath();c.moveTo(0,0);c.lineTo(0,-length);c.stroke();
-      for(let i=0;i<17;i++){
-        c.save();
-        c.translate((random()-.5)*63,-length*(.16+.84*i/16));
-        c.rotate((i%2?1:-1)*random()*1.65);
-        const r=18+random()*23;
-        c.fillStyle=["#bbb","#ddd","#f3f3ed","#fff"][Math.floor(random()*4)];
-        c.beginPath();c.moveTo(0,0);
-        for(let j=-2;j<=2;j++){
-          const a=j*.84;
-          for(const [da,k] of [[-.42,.39],[-.34,.69],[-.21,.58],[-.18,.83],[-.09,.74],[0,1],[.1,.74],[.19,.84],[.21,.6],[.34,.7]]){
-            const d=r*k*(1-.14*Math.abs(j));
-            c.lineTo(Math.sin(a+da)*d,-Math.cos(a+da)*d);
-          }
-        }
-        c.fill();c.restore();
-      }
-      c.restore();
-    }
-  });
+  const leaves=tile("transparent",c=>paintLeaves(c,random));
   const paint=standardPaint();
   function standardPaint(){
     const map=tile("#f1efe6",c=>{
@@ -254,3 +227,32 @@ export function macadam(anisotropy:number){
   return new T.MeshStandardMaterial({map:tile(false),roughnessMap:tile(true),roughness:.8,metalness:.04});
 }
 
+
+export function paintLeaves(c:CanvasRenderingContext2D,random:()=>number){
+    // Branchlets taper outwards. Serrations break up the five palmate lobes.
+    for(let branch=0;branch<17;branch++){
+      c.save();
+      c.translate(256,256);
+      c.rotate(branch*2.4);
+      const length=135+random()*77;
+      c.strokeStyle="#6c694a";c.lineWidth=3;
+      c.beginPath();c.moveTo(0,0);c.lineTo(0,-length);c.stroke();
+      for(let i=0;i<17;i++){
+        c.save();
+        c.translate((random()-.5)*63,-length*(.16+.84*i/16));
+        c.rotate((i%2?1:-1)*random()*1.65);
+        const r=18+random()*23;
+        c.fillStyle=["#bbb","#ddd","#f3f3ed","#fff"][Math.floor(random()*4)];
+        c.beginPath();c.moveTo(0,0);
+        for(let j=-2;j<=2;j++){
+          const a=j*.84;
+          for(const [da,k] of [[-.42,.39],[-.34,.69],[-.21,.58],[-.18,.83],[-.09,.74],[0,1],[.1,.74],[.19,.84],[.21,.6],[.34,.7]]){
+            const d=r*k*(1-.14*Math.abs(j));
+            c.lineTo(Math.sin(a+da)*d,-Math.cos(a+da)*d);
+          }
+        }
+        c.fill();c.restore();
+      }
+      c.restore();
+    }
+}

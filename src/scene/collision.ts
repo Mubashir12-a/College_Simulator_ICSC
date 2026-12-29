@@ -1,3 +1,6 @@
+import {neObstacles} from "./neSportsCorner";
+import {academicPlan} from "./academicInteriors";
+import {westQuad,eastQuad} from "./northQuadrangles";
 ﻿import {eastRailFootprints} from "./northHeritageBlock";
 import {backrestThickness,courtPoles} from "./playingField";
 import type {LandmarkColliders} from "../types/landmarks";
@@ -6,7 +9,7 @@ import type { BuildingEntry, Corner } from "../types/mapData";
 const radius = 0.45;
 const clamp = (n:number, limit:number) => Math.max(-limit, Math.min(limit,n));
 
-function obstacle({footprint}: {footprint:Corner[]}) {
+function obstacle({footprint,minY=-10,maxY=50}: {footprint:Corner[],minY?:number,maxY?:number}) {
   const xs = footprint.map(p=>p[0]), zs = footprint.map(p=>p[1]);
   const left = Math.min(...xs)-radius, right = Math.max(...xs)+radius;
   const top = Math.min(...zs)-radius, bottom = Math.max(...zs)+radius;
@@ -17,7 +20,8 @@ function obstacle({footprint}: {footprint:Corner[]}) {
   }).filter(e=>e.lengthSq>0);
   const winding = Math.sign(edges.reduce((sum,e)=>sum+e.x*e.v-e.z*e.u,0)) || 1;
 
-  return (p:Corner) => {
+  return (p:Corner,footY:number) => {
+    if(footY+.15>maxY||footY+1.65<minY)return false;
     const [x,z]=p;
     if(x<left || x>right || z<top || z>bottom) return false;
     let inside=false, best=Infinity, nx=0, nz=0;
@@ -47,7 +51,30 @@ function obstacle({footprint}: {footprint:Corner[]}) {
 
 export function collision(buildings:Iterable<BuildingEntry>, width:number, height:number, landmarks?:LandmarkColliders,fieldVisible=true){
   const entries=Array.from(buildings);
-  const walls=entries.map(obstacle);
+  const walls:ReturnType<typeof obstacle>[]=[];
+  const trunks:{x:number,z:number,radius:number}[]=[];
+  for(const e of entries){
+    trunks.push(...neObstacles(e));
+    const block=academicPlan(e);
+    if(block){
+      block.build(()=>{},()=>{});
+      const parts=block.walls.map(obstacle);
+      const {centerX,centerZ,length,depth}=block.basis;
+      const limit=Math.hypot(length,depth)*.65+6;
+      walls.push((p,foot)=>{
+        if(Math.abs(p[0]-centerX)>limit||Math.abs(p[1]-centerZ)>limit)return false;
+        let pushed=false;
+        for(const part of parts)if(part(p,foot))pushed=true;
+        return pushed;
+      });
+      continue;
+    }
+    const plan=e.renderMode!=="pbr"?null:e.facadePreset==="north_quad_west"?westQuad:
+      e.facadePreset==="north_heritage_block"?eastQuad:null;
+    if(!plan){walls.push(obstacle(e));continue}
+    for(const footprint of plan.walls)walls.push(obstacle({footprint}));
+    trunks.push(...plan.trees);
+  }
   if(entries.some(e=>e.renderMode==="pbr"&&e.facadePreset==="north_heritage_block")){
     for(const footprint of eastRailFootprints)walls.push(obstacle({footprint}));
   }
@@ -80,7 +107,7 @@ export function collision(buildings:Iterable<BuildingEntry>, width:number, heigh
       });
     });
   }
-  const circles=[...(landmarks?.trunks??[]),...(landmarks?.garden?.shrubs??[]),...(fieldVisible?courtPoles:[])];
+  const circles=[...trunks,...(landmarks?.trunks??[]),...(landmarks?.garden?.shrubs??[]),...(fieldVisible?courtPoles:[])];
   for(const circle of circles){
     walls.push(p=>{
       const x=p[0]-circle.x,z=p[1]-circle.z,min=radius+circle.radius;
@@ -92,24 +119,24 @@ export function collision(buildings:Iterable<BuildingEntry>, width:number, heigh
     });
   }
   const limitX=Math.max(0,width/2-2), limitZ=Math.max(0,height/2-2);
-  function resolve(p:Corner){
+  function resolve(p:Corner,foot:number){
     for(let pass=0;pass<12;pass++){
       p[0]=clamp(p[0],limitX);
       p[1]=clamp(p[1],limitZ);
       let changed=false;
-      for(const wall of walls) if(wall(p)) changed=true;
+      for(const wall of walls) if(wall(p,foot)) changed=true;
       if(!changed) return true;
     }
     return false;
   }
-  return (x:number,z:number,dx:number,dz:number):Corner=>{
+  return (x:number,z:number,dx:number,dz:number,foot=0):Corner=>{
     // Short steps prevent crossing thin walls during sprint or a slow frame.
     const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/(radius/2)));
     const p:Corner=[x,z];
     for(let i=0;i<steps;i++){
       p[0]=x+dx/steps;
       p[1]=z+dz/steps;
-      if(!resolve(p)) return [x,z];
+      if(!resolve(p,foot)) return [x,z];
       [x,z]=p;
     }
     return p;

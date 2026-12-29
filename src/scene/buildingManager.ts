@@ -1,6 +1,6 @@
 ﻿import {libraryCourtyardBuildings} from "./libraryCourtyardBuildings";
 import {mainGate} from "../data/landmarksConfig.json";
-import {neMintCorner} from "./neMintCorner";
+import {neSportsCorner} from "./neSportsCorner";
 import {northHeritageBlock} from "./northHeritageBlock";
 import {libraryBuilding} from "./libraryBuilding";
 import {buildingMaterials} from "./buildingMaterials";
@@ -13,7 +13,7 @@ import {disposeLayer} from "./gridFloor";
 const key = "col3d.buildings.v1";
 const colors = {
   academic:0xe8e3da, admin:0xdce3ea, landmark:0xe3d8cc,
-  facility:0xdfe4df, hostel:0xe6dfd9
+  sports:0xc9cec8, facility:0xdfe4df, hostel:0xe6dfd9
 };
 
 export function greybox(entry: BuildingEntry) {
@@ -33,7 +33,7 @@ export function greybox(entry: BuildingEntry) {
   return mesh;
 }
 
-const finishRevision=10;
+const finishRevision=13;
 type Changes = {version?:number; entries:BuildingEntry[], removed:string[]};
 export function buildingManager(scene:T.Scene, warn:(message:string)=>void, anisotropy:number){
   const palette=buildingMaterials(anisotropy);
@@ -45,14 +45,17 @@ export function buildingManager(scene:T.Scene, warn:(message:string)=>void, anis
   outline.visible=false;
   finished.add(outline);
   scene.add(finished);
-  const detailed=(entry:BuildingEntry)=>entry.renderMode==="pbr" && !!entry.facadePreset && entry.footprint.length===(entry.facadePreset==="north_heritage_block"?14:entry.facadePreset==="ne_mint_corner"?8:entry.facadePreset==="library_mgmt_veranda"?6:4);
+  const detailed=(entry:BuildingEntry)=>entry.renderMode==="pbr" && !!entry.facadePreset && entry.footprint.length===(entry.facadePreset==="north_heritage_block"?14:entry.facadePreset==="ne_sports_green_strip"?(entry.footprint.length===6?6:8):entry.facadePreset==="library_mgmt_veranda"?6:4);
   let model:ReturnType<typeof eastSouthBuildings>|undefined;
   let dirty=true;
   function rebuild(){
     if(!dirty) return;
     model?.dispose();
-    model=eastSouthBuildings([...entries.values()].filter(detailed),palette.materials,libraryBuilding,northHeritageBlock,neMintCorner,libraryCourtyardBuildings);
+    model=eastSouthBuildings([...entries.values()].filter(detailed),palette.materials,libraryBuilding,northHeritageBlock,neSportsCorner,libraryCourtyardBuildings);
     finished.add(model.group);
+    // The surveyed U-shaped draft is now represented by the rear wings.
+    coveredRear=[...entries.values()].some(e=>detailed(e)&&e.facadePreset==="north_heritage_block");
+    replaceDraft(replaced);
     dirty=false;
   }
   const drafts=new T.Group();
@@ -61,10 +64,11 @@ export function buildingManager(scene:T.Scene, warn:(message:string)=>void, anis
   const meshes = new Map<string,ReturnType<typeof greybox>>();
   const edits = new Map<string,BuildingEntry>();
   const removed = new Set<string>();
-  let replaced="";
+  let replaced="",coveredRear=false;
+  const rearDraft="7ff98261-2c48-4222-b7d5-7750cb76dbe3";
   function replaceDraft(id:string){
     replaced=id;
-    for(const mesh of meshes.values()) mesh.visible=mesh.name!==id;
+    for(const mesh of meshes.values()) mesh.visible=mesh.name!==id&&!(coveredRear&&mesh.name===rearDraft);
   }
   let selected = "";
 
@@ -115,7 +119,7 @@ export function buildingManager(scene:T.Scene, warn:(message:string)=>void, anis
       const previous=meshes.get(entry.id);
       if(previous) disposeLayer(previous);
       meshes.set(entry.id,mesh);
-      mesh.visible=entry.id!==replaced;
+      mesh.visible=entry.id!==replaced&&!(coveredRear&&entry.id===rearDraft);
       drafts.add(mesh);
     }
     entries.set(entry.id,entry);
@@ -160,12 +164,16 @@ export function buildingManager(scene:T.Scene, warn:(message:string)=>void, anis
       if((changes.version??0)<finishRevision){
         changes.entries=changes.entries.map(item=>{
           const target=base.find(f=>f.id===item.id);
-          if(target?.facadePreset==="library_mgmt_veranda"||target?.facadePreset==="west_red_brick_two_story"||
-             ((changes.version??0)<9&&target?.facadePreset==="library_itss_block"))
+          if(target?.facadePreset==="ne_sports_green_strip"||target?.facadePreset==="ne_white_garden_block")return {...item,...target,notes:item.notes??target.notes};
+          if((changes.version??0)>=12)return item;
+          if(target?.facadePreset==="library_mgmt_veranda"||target?.facadePreset==="library_itss_block")
+            return {...item,...target,notes:item.notes??target.notes};
+          if(((changes.version??0)<11&&target?.facadePreset==="north_quad_west")||
+             ((changes.version??0)<10&&target?.facadePreset==="west_red_brick_two_story"))
             return {...item,...target,notes:item.notes??target.notes};
           if((changes.version??0)>=8)return item;
           if(target?.facadePreset==="south_cream_dormer" || target?.facadePreset==="south_west_h_roof" ||
-            ((changes.version??0)<7 && (target?.facadePreset==="ne_mint_corner" || target?.facadePreset==="north_heritage_block")) || ((changes.version??0)<5 && target?.facadePreset==="library_memorial")) return {...item,...target,notes:item.notes??target.notes};
+            ((changes.version??0)<7 && target?.facadePreset==="north_heritage_block") || ((changes.version??0)<5 && target?.facadePreset==="library_memorial")) return {...item,...target,notes:item.notes??target.notes};
           if((changes.version??0)<4 && target?.id==="67047462-78e0-49a6-a6ba-3f06c1e03316" && item.facadePreset===target.facadePreset && item.renderMode==="pbr")
             return {...item,footprint:target.footprint};
           return target?.facadePreset && (item.renderMode==="greybox" || item.facadePreset!==target.facadePreset)
@@ -215,7 +223,7 @@ export function buildingManager(scene:T.Scene, warn:(message:string)=>void, anis
     return draft?.object.name;
   }
   function obstacles(){
-    return [...entries.values()].filter(f=>detailed(f)?finished.visible:drafts.visible && f.id!==replaced);
+    return [...entries.values()].filter(f=>detailed(f)?finished.visible:drafts.visible && !!meshes.get(f.id)?.visible);
   }
   function dispose(){
     model?.dispose();
@@ -225,5 +233,5 @@ export function buildingManager(scene:T.Scene, warn:(message:string)=>void, anis
     disposeLayer(drafts);
   }
   function data():MapData{return {version:1,units:"meters",buildings:[...entries.values()]}}
-  return {dispose,finished,obstacles,replaceDraft,drafts,entries,highlight,save,remove,reset,pick,data};
+  return {updatePassage:(open:boolean)=>model?.updatePassage(open),dispose,finished,obstacles,replaceDraft,drafts,entries,highlight,save,remove,reset,pick,data};
 }

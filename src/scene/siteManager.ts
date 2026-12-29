@@ -1,5 +1,10 @@
-﻿import {terraceElevation,eastGateElevation,eastHandrails} from "./northHeritageBlock";
-import {libraryLawn} from "./libraryLawn";
+import {neAprons} from "./neSportsCorner";
+import {academicPlan} from "./academicInteriors";
+import mapData from "../data/mapData.json";
+import type {BuildingEntry} from "../types/mapData";
+import {quadElevation,pondOpening} from "./northQuadrangles";
+import {terraceElevation,eastGateElevation,eastHandrails} from "./northHeritageBlock";
+import {libraryLawn,yardPaint} from "./libraryLawn";
 import settings from "../data/landmarksConfig.json";
 import {macadam} from "./landmarkMaterials";
 import {entranceSurface,fencePath} from "./fieldBoundary";
@@ -11,6 +16,7 @@ import {siteMaterials} from "./siteMaterials";
 import {playingField} from "./playingField";
 import {measure} from "./calibrator";
 
+const fountainLawnId="54d9ddf6-1dbe-4dd0-ac5c-fdcfc276e965";
 const key="col3d.site.v1"; // Keep the storage key so version 1 edits are migrated.
 const retired=new Set([
   "c6181cbd-8b17-4a1f-8892-f079b82cb278",
@@ -20,7 +26,8 @@ const retired=new Set([
 ]);
 export function migrateSite(old:SiteFeature[],version=1){
   const revised=(source.features as unknown as SiteFeature[]).filter(f=>
-    (version<8 && ["Road / Plaza 4","Plinth 19"].includes(f.name)) ||
+    (version<10 && ["Lawn 16","Lawn 17"].includes(f.name)) ||
+    (version<9 && f.name==="West court and van yard") || (version<8 && ["Road / Plaza 4","Plinth 19"].includes(f.name)) ||
     (version<7 && ["Plinth 19","Road / Plaza 4","Footpath 11","Tower apron","Gate garden"].includes(f.name)) || (version<4 && ["Road / Plaza 1","Road / Plaza 2","Road / Plaza 3","Road / Plaza 4","Footpath 5"].includes(f.name)));
   const records=new Map<string,SiteFeature>();
   for(const f of old) if(!retired.has(f.id)){
@@ -126,6 +133,7 @@ function roadPaint(entries:Map<string,SiteFeature>){
       if(road.shapeMode==="ribbon")dashed(road.points,road.elevationM+.009,pads);
     }
   }
+  if(roads.some(f=>f.name==="West court and van yard")) yardPaint(strip);
   const geometry=new T.BufferGeometry();
   geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
   return geometry;
@@ -170,12 +178,23 @@ export function siteManager(scene:T.Scene,anisotropy:number,warn:(s:string)=>voi
   }
   const heritage=eastHandrails();
   scene.add(heritage);
-  function getGroundElevationAt(x:number,z:number){
+  let aprons=neAprons(mapData.buildings as BuildingEntry[]);
+  let blocks=mapData.buildings.map(b=>academicPlan(b as BuildingEntry));
+  function setAcademicBuildings(entries:BuildingEntry[]){
+    aprons=neAprons(entries);
+    blocks=entries.map(academicPlan);
+  }
+  function getGroundElevationAt(x:number,z:number,currentFootY?:number){
+    for(const block of blocks){
+      const height=block?.elevation(x,z,currentFootY);
+      if(height)return height;
+    }
     let y=Math.max(ground.ground(x,z),garden.elevation(x,z));
     for(const [id,f] of entries){
       if(f.kind!=="tree_box" && f.elevationM>y && surfaces.get(id)!.includes(x,z)) y=f.elevationM;
     }
-    return heritage.visible?Math.max(y,terraceElevation(x,z),eastGateElevation(x,z)):y;
+    if(x>57&&z<14&&aprons.some(p=>contains(p,x,z)))y=Math.max(y,.32);
+    return heritage.visible?Math.max(y,quadElevation(x,z),terraceElevation(x,z),eastGateElevation(x,z)):y;
   }
   function removeMesh(id:string){
     const old=meshes.get(id), marker=markers.getObjectByName(id);
@@ -195,6 +214,8 @@ export function siteManager(scene:T.Scene,anisotropy:number,warn:(s:string)=>voi
       const ring=surfaces.get(box.id)!.points;
       if(ring.every(([x,z])=>area.includes(x,z))) holes.push(ring);
     }
+    if(f.id===fountainLawnId&&heritage.visible&&
+       pondOpening.every(([x,z])=>area.includes(x,z)))holes.push(pondOpening);
     const mesh=slab(points,f.elevationM,materials[f.kind],holes);
     mesh.castShadow=f.kind==="plinth";
     group.add(mesh);
@@ -229,7 +250,7 @@ export function siteManager(scene:T.Scene,anisotropy:number,warn:(s:string)=>voi
     entries.forEach(render);
     refreshPaint();
   }
-  function data():SiteData{return {version:8,units:"meters",features:[...entries.values()]}}
+  function data():SiteData{return {version:11,units:"meters",features:[...entries.values()]}}
   function persist(){
     try{localStorage.setItem(key,JSON.stringify(data()))}
     catch{warn("Local save failed. Download siteData.json to keep changes.")}
@@ -289,7 +310,7 @@ export function siteManager(scene:T.Scene,anisotropy:number,warn:(s:string)=>voi
     const saved=JSON.parse(localStorage.getItem(key)??"null");
     if(saved && (saved.version??1)<source.version){
       // Retain a restore point before replacing the old entrance traces.
-      localStorage.setItem(key+".before-layout-v8",JSON.stringify(saved));
+      localStorage.setItem(key+".before-layout-v11",JSON.stringify(saved));
       load(migrateSite(saved.features,saved.version));
       persist();
     }else load(saved?.features??source.features);
@@ -307,5 +328,10 @@ export function siteManager(scene:T.Scene,anisotropy:number,warn:(s:string)=>voi
     ground.dispose();
     palette.dispose();
   }
-  return {heritage,garden,subscribe(fn:()=>void){onChange=fn},entries,field,showField,pitch,curb,markers,getGroundElevationAt,update,reset,pick,data,dispose};
+  function setHeritageVisible(value:boolean){
+    heritage.visible=value;
+    const lawn=entries.get(fountainLawnId);
+    if(lawn)render(lawn);
+  }
+  return {setAcademicBuildings,heritage,setHeritageVisible,garden,subscribe(fn:()=>void){onChange=fn},entries,field,showField,pitch,curb,markers,getGroundElevationAt,update,reset,pick,data,dispose};
 }

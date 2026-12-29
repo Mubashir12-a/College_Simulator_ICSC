@@ -1,3 +1,4 @@
+import {streetCenter} from "./scene/northQuadrangles";
 ﻿import {campusLandmarks} from "./scene/campusLandmarks";
 import landmarksConfig from "./data/landmarksConfig.json";
 import {siteEditor} from "./ui/site";
@@ -62,7 +63,7 @@ async function start(){
   el("placeGate").onclick=()=>placeMode(!placing);
   el("copyGate").onclick=()=>copy(landmarks.config);
   input("finishedBuildings").onchange=()=>{buildings.finished.visible=input("finishedBuildings").checked;
-    site.heritage.visible=buildings.finished.visible;
+    site.setHeritageVisible(buildings.finished.visible);
     landmarks.showCompound(buildings.finished.visible);
     site.garden.root.visible=buildings.finished.visible && landmarks.model.root.visible};
   input("draftBuildings").onchange=()=>{buildings.drafts.visible=input("draftBuildings").checked};
@@ -251,6 +252,7 @@ async function start(){
     picker.enable(!walking);
     if(exitWalk){
       exitWalk();
+      buildings.updatePassage(false);
       exitWalk=undefined;
       layer.lines.visible=gridVisible;
       switchTab(tab);
@@ -261,8 +263,12 @@ async function start(){
       site.visible(false,true);
       const {root:layer3D,colliders,angle,spawn}=landmarks.model;
       const obstacles=buildings.obstacles();
+      site.setAcademicBuildings(obstacles);
       const onField=select("walkStart").value==="field";
-      exitWalk=enterWalk(engine,obstacles,grid,root,joystick,site.getGroundElevationAt,el("elev"),
+      exitWalk=enterWalk(engine,obstacles,grid,root,joystick,(x,z,foot)=>{
+        buildings.updatePassage(Math.hypot(x-streetCenter[0],z-streetCenter[1])<6);
+        return site.getGroundElevationAt(x,z,foot);
+      },el("elev"),
         onField?-Math.PI/2:angle,onField?[-30,40]:spawn,layer3D.visible?{...colliders,garden:site.garden.root.visible?site.garden:undefined}:undefined,input("field").checked);
     }
   }

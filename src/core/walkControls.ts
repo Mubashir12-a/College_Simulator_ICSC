@@ -7,7 +7,7 @@ import {touchControls} from "../ui/touchControls";
 
 export function enterWalk(engine:Engine, buildings:Iterable<BuildingEntry>,
   bounds:{width:number,height:number}, root:HTMLElement, toggle:HTMLInputElement,
-  getGroundElevationAt:(x:number,z:number)=>number, readout:HTMLElement,
+  getGroundElevationAt:(x:number,z:number,footY?:number)=>number, readout:HTMLElement,
   roadYaw:number,spawn:[number,number],landmarks?:LandmarkColliders,fieldVisible=true){
   const {camera,renderer,controls:stage}=engine;
   const orbit=stage.controls;
@@ -24,7 +24,7 @@ export function enterWalk(engine:Engine, buildings:Iterable<BuildingEntry>,
   const move=collision(buildings,bounds.width,bounds.height,landmarks,fieldVisible);
   const [sx,sz]=spawn;
   const [x,z]=move(sx,sz,0,0);
-  let ground=getGroundElevationAt(x,z);
+  let ground=getGroundElevationAt(x,z),foot=ground;
   camera.position.set(x,1.7+ground,z);
   camera.near=.08;
   camera.lookAt(x-40*Math.sin(roadYaw),ground+1.7,z-40*Math.cos(roadYaw));
@@ -105,11 +105,17 @@ export function enterWalk(engine:Engine, buildings:Iterable<BuildingEntry>,
     const c=Math.cos(angles.y), s=Math.sin(angles.y);
     const p=camera.position;
     if(forward || right){
-      const [nextX,nextZ]=move(p.x,p.z,(right*c-forward*s)*step,(-forward*c-right*s)*step);
-      p.x=nextX;
-      p.z=nextZ;
-    }
-    ground=T.MathUtils.damp(ground,getGroundElevationAt(p.x,p.z),12,dt);
+      // Sample support at each substep, independent of camera smoothing or frame rate.
+      const count=Math.max(1,Math.ceil(Math.min(dt,.12)*speed/.17));
+      const stride=step*Math.min(1,.12/Math.max(.001,dt))/count;
+      for(let i=0;i<count;i++){
+        const [x,z]=move(p.x,p.z,(right*c-forward*s)*stride,(-forward*c-right*s)*stride,foot);
+        const y=getGroundElevationAt(x,z,foot);
+        if(y>foot+.60001)break;
+        p.x=x;p.z=z;foot=y;
+      }
+    }else foot=getGroundElevationAt(p.x,p.z,foot);
+    ground=T.MathUtils.damp(ground,foot,12,dt);
     p.y=ground+1.7;
     const label=`Elev: +${ground.toFixed(2)} m`;
     if(readout.textContent!==label) readout.textContent=label;

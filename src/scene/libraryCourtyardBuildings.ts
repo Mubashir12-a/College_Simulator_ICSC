@@ -5,9 +5,7 @@ import {facadeFrames} from "./northHeritageBlock";
 
 // Distance from the east return along the Management courtyard frontage.
 export const managementCenter=2.43;
-export function managementGateX([x,z]:Corner,[u,v]:Corner){
-  return x+managementCenter*(u-x)/Math.hypot(u-x,v-z);
-}
+
 
 type P=[number,number,number];
 type Face=(f:Finish,p:P[],uv?:number[][])=>void;
@@ -129,7 +127,7 @@ export function libraryCourtyardBuildings(entry:BuildingEntry,face:Face){
 
   // Ridge interpolated between surveyed end walls, including the short
   // return behind the Library. Close both triangular end walls.
-  const rear=pg?mix(p[2],p[1],(p[4][0]-p[2][0])/(p[1][0]-p[2][0])):p[1];
+  const rear=pg?mix(p[2],p[1],L/edge(1).length):p[1];
   const backLeft=p[2],backRight=rear;
   const ridgeLeft=mix(p[front],backLeft,.5),ridgeRight=mix(p[(front+1)%p.length],backRight,.5);
   const ridge=9.4;

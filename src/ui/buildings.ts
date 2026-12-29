@@ -120,5 +120,5 @@ export function buildingEditor(scene:T.Scene, ui:ReturnType<typeof hud>,anisotro
     manager.highlight(value?current:"");
   }
   edit();
-  return {finished:manager.finished,obstacles:manager.obstacles,replaceDraft:manager.replaceDraft,drafts:manager.drafts,entries:manager.entries,click,visible,dispose:()=>{window.removeEventListener("keydown",keyboard);manager.dispose()}};
+  return {updatePassage:manager.updatePassage,finished:manager.finished,obstacles:manager.obstacles,replaceDraft:manager.replaceDraft,drafts:manager.drafts,entries:manager.entries,click,visible,dispose:()=>{window.removeEventListener("keydown",keyboard);manager.dispose()}};
 }
