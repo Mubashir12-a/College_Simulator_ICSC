@@ -102,7 +102,8 @@ export function academicPlan(entry:BuildingEntry){
   }
 
   // Coordinates below are relative to the finished ground floor.
-  function build(box:Block,part:Detail){
+  type Classroom={seats:T.Vector3[],teacher:T.Vector3,door:T.Vector3};
+  function build(box:Block,part:Detail,rooms?:Classroom[]){
     const dark=0x263438,wood=0x88542e,stone=0xbdbbb5;
     const slab=rcc?"rcc":"corridorTileMat";
     for(const [a,b,c,d] of wings){
@@ -293,7 +294,11 @@ export function academicPlan(entry:BuildingEntry){
           barrier(x+.62,z+.14,.075,1.33,datum+y,datum+y+2.39);
           part(0x205448,x+2.22,y+1.01,z+.16,w-2.56,1.27,.06);
           part(0xfff8e8,x+w/2-.7,y+3.15,z+depth*.5,1.4,.05,.18,0,true);
+          const anchor=(u:number,v:number)=>world([u,datum+y-.30,v]);
+          const seats:T.Vector3[]=[];
+          if(rooms&&i===0)rooms.push({seats,teacher:anchor(x+w-1.36,z+.78),door:anchor(x+1.45,z-.9)});
           function desk(X:number,Z:number,seat:boolean){
+            if(rooms&&seat&&i===0)seats.push(anchor(X+.67,Z+.84));
             const size=seat?1.34:1.48;
             part(wood,X,y+.74,Z,size,.075,.56);
             for(const dx of [.06,size-.12]){

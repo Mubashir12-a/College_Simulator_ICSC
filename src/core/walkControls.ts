@@ -1,4 +1,5 @@
 ﻿import type {LandmarkColliders} from "../types/landmarks";
+import type {CampusLife} from "../life/campus";
 import * as T from "three";
 import type {Engine} from "./engine";
 import type {BuildingEntry} from "../types/mapData";
@@ -8,7 +9,7 @@ import {touchControls} from "../ui/touchControls";
 export function enterWalk(engine:Engine, buildings:Iterable<BuildingEntry>,
   bounds:{width:number,height:number}, root:HTMLElement, toggle:HTMLInputElement,
   getGroundElevationAt:(x:number,z:number,footY?:number)=>number, readout:HTMLElement,
-  roadYaw:number,spawn:[number,number],landmarks?:LandmarkColliders,fieldVisible=true){
+  roadYaw:number,spawn:[number,number],landmarks?:LandmarkColliders,fieldVisible=true,life?:CampusLife){
   const {camera,renderer,controls:stage}=engine;
   const orbit=stage.controls;
   const canvas=renderer.domElement;
@@ -104,6 +105,7 @@ export function enterWalk(engine:Engine, buildings:Iterable<BuildingEntry>,
     const step=dt*speed/Math.max(1,Math.hypot(forward,right));
     const c=Math.cos(angles.y), s=Math.sin(angles.y);
     const p=camera.position;
+    life?.update(dt,p,move);
     if(forward || right){
       // Sample support at each substep, independent of camera smoothing or frame rate.
       const count=Math.max(1,Math.ceil(Math.min(dt,.12)*speed/.17));
@@ -111,7 +113,7 @@ export function enterWalk(engine:Engine, buildings:Iterable<BuildingEntry>,
       for(let i=0;i<count;i++){
         const [x,z]=move(p.x,p.z,(right*c-forward*s)*stride,(-forward*c-right*s)*stride,foot);
         const y=getGroundElevationAt(x,z,foot);
-        if(y>foot+.60001)break;
+        if(y>foot+.60001||life?.blocks(x,z,y))break;
         p.x=x;p.z=z;foot=y;
       }
     }else foot=getGroundElevationAt(p.x,p.z,foot);
@@ -122,6 +124,7 @@ export function enterWalk(engine:Engine, buildings:Iterable<BuildingEntry>,
   });
 
   return ()=>{
+    life?.dispose();
     abort.abort();
     if(locked()) document.exitPointerLock();
     joystick.show(false);

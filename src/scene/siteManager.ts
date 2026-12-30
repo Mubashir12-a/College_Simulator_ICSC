@@ -36,6 +36,22 @@ export function migrateSite(old:SiteFeature[],version=1){
   for(const f of revised) records.set(f.id,{...f,name:records.get(f.id)?.name??f.name});
   return [...records.values()];
 }
+export function carStripes(edge:SitePoint[],four:SiteFeature,line:(a:SitePoint,b:SitePoint)=>void){
+  const depth=4.4,along=depth/Math.tan(T.MathUtils.degToRad(51));
+  let station=1.35;
+  for(let i=4;i<6;i++){
+    const [x,z]=edge[i],dx=edge[i+1][0]-x,dz=edge[i+1][1]-z;
+    const length=Math.hypot(dx,dz),c=dx/length,s=dz/length;
+    for(;station<length;station+=2.5){
+      if(i===5 && station+along>length-1.2)break;
+      const a:SitePoint=[x+c*station+s*.055,z+s*station-c*.055];
+      const b:SitePoint=[a[0]+along*c+depth*s,a[1]+along*s-depth*c];
+      if(contains(four.points,...b))line(a,b);
+    }
+    station-=length;
+  }
+}
+
 // Join the surveyed outer chains at their shared end points. The inner
 // chain follows the actual fence, including the planter returns.
 function roadPaint(entries:Map<string,SiteFeature>){
@@ -103,19 +119,7 @@ function roadPaint(entries:Map<string,SiteFeature>){
     strip(edge,.308,true);
     // Start beyond the plaza bend and carry spacing through the shallow
     // fence joint. Leave the northeast turn clear.
-    const depth=4.4,along=depth/Math.tan(T.MathUtils.degToRad(51));
-    let station=1.35;
-    for(let i=4;i<6;i++){
-      const [x,z]=edge[i],dx=edge[i+1][0]-x,dz=edge[i+1][1]-z;
-      const length=Math.hypot(dx,dz),c=dx/length,s=dz/length;
-      for(;station<length;station+=2.5){
-        if(i===5 && station+along>length-1.2)break;
-        const a:SitePoint=[x+c*station+s*.055,z+s*station-c*.055];
-        const b:SitePoint=[a[0]+along*c+depth*s,a[1]+along*s-depth*c];
-        if(contains(four.points,...b))strip([a,b],.308,false,.055);
-      }
-      station-=length;
-    }
+    carStripes(edge,four,(a,b)=>strip([a,b],.308,false,.055));
     // The survey combines straight corridors and junctions in two outlines.
     // Mark only their straight interiors, never the throat or Library apron.
     dashed([[-62.2,78],[-55.2,18],[-54.3,2],[-52.8,-7]],.309,pads);

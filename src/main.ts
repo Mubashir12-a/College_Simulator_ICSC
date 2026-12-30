@@ -1,3 +1,5 @@
+import {campusLife,walkView} from "./life/campus";
+import type {Wardrobe} from "./life/people";
 import {streetCenter} from "./scene/northQuadrangles";
 ﻿import {campusLandmarks} from "./scene/campusLandmarks";
 import landmarksConfig from "./data/landmarksConfig.json";
@@ -241,7 +243,24 @@ async function start(){
   joystick.checked=navigator.maxTouchPoints>0 || matchMedia("(pointer: coarse)").matches;
   let exitWalk:(()=>void)|undefined;
   let gridVisible=false;
-  function toggleWalk(){
+  let wardrobe:Wardrobe|undefined;
+  let loading=false,disposed=false;
+  async function toggleWalk(){
+    if(loading)return;
+    if(!exitWalk&&input("life").checked&&!wardrobe){
+      loading=true;
+      el("walk").textContent="Loading people…";
+      try{
+        const {loadPeople}=await import("./life/people");
+        wardrobe=await loadPeople();
+        if(disposed){wardrobe.dispose();return}
+      }catch(error){
+        if(disposed)return;
+        console.error(error);
+        input("life").checked=false;
+        el("status").textContent="People could not load. Re-enable the option to retry.";
+      }finally{loading=false}
+    }
     placeMode(false);
     const walking=!exitWalk;
     el("walk").textContent=walking?"Exit Walk":"Walk Campus";
@@ -264,12 +283,16 @@ async function start(){
       const {root:layer3D,colliders,angle,spawn}=landmarks.model;
       const obstacles=buildings.obstacles();
       site.setAcademicBuildings(obstacles);
-      const onField=select("walkStart").value==="field";
+      const start=select("walkStart").value;
+      const onField=start==="field";
+      const view=walkView(start,obstacles);
+      const life=wardrobe&&input("life").checked?campusLife(scene,wardrobe,obstacles,site.entries,
+        landmarks.config,site.getGroundElevationAt,layer3D.visible,input("field").checked):undefined;
       exitWalk=enterWalk(engine,obstacles,grid,root,joystick,(x,z,foot)=>{
         buildings.updatePassage(Math.hypot(x-streetCenter[0],z-streetCenter[1])<6);
         return site.getGroundElevationAt(x,z,foot);
       },el("elev"),
-        onField?-Math.PI/2:angle,onField?[-30,40]:spawn,layer3D.visible?{...colliders,garden:site.garden.root.visible?site.garden:undefined}:undefined,input("field").checked);
+        view?.yaw??(onField?-Math.PI/2:angle),view?.spawn??(onField?[-30,40]:spawn),layer3D.visible?{...colliders,garden:site.garden.root.visible?site.garden:undefined}:undefined,input("field").checked,life);
     }
   }
   function shortcut(e:KeyboardEvent){
@@ -286,6 +309,8 @@ async function start(){
   import.meta.hot?.dispose(()=>{
     window.removeEventListener("keydown",shortcut);
     exitWalk?.();
+    disposed=true;
+    wardrobe?.dispose();
     landmarks.dispose();
     site.dispose();
     buildings.dispose();

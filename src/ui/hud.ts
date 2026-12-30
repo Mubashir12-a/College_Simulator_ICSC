@@ -28,8 +28,9 @@ export function hud(container:HTMLElement){
         <label><input type="checkbox" id="landmarks" checked> Show Landmarks</label></div>
         <div class="flex justify-between"><label><input type="checkbox" id="field" checked> Show Playing Field</label>
         <label><input type="checkbox" id="pitch" checked> Cricket pitch</label></div>
+        <label><input type="checkbox" id="life" checked> People and traffic in Walk</label>
         <label class="flex items-center justify-between">Walk start
-          <select id="walkStart"><option value="gate">Main Gate</option><option value="field">Playing Field</option></select>
+          <select id="walkStart"><option value="gate">Main Gate</option><option value="field">Playing Field</option><option value="parking">Scooter parking</option><option value="north">North car park</option><option value="class">Classroom</option><option value="grille">Department gate</option></select>
         </label>
         <div class="flex gap-2"><button id="top">Top-down 2D</button><button id="angle">Angled view</button></div>
       </section>

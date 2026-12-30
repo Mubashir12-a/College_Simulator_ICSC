@@ -284,23 +284,18 @@ function entryBooth(b:Batch,angle:number){
   }
 }
 
-function parking(b:Batch,road:SiteFeature){
+export function bikeStripes(road:SiteFeature,stripe:(p:Vec,q:Vec,divider:boolean)=>void){
   const start=north(road.points[0]), end=north(road.points[road.points.length-1]);
   const dir=end.clone().sub(start).normalize(), west=new V(dir.z,0,-dir.x);
   const length=start.distanceTo(end);
   const at=(s:number,inset:number)=>start.clone().addScaledVector(dir,s)
     .addScaledVector(west,(road.widthM??6.61)/2-inset).setY(road.elevationM+.008);
-  function stripe(p:Vec,q:Vec){
-    const rotation=yaw(bearing(p,q)).multiply(new T.Quaternion().setFromAxisAngle(new V(1,0,0),-Math.PI/2));
-    b.add("bike parking",()=>new T.PlaneGeometry(),"paint",p.clone().lerp(q,.5),
-      new V(p.distanceTo(q),.075,1),rotation,false);
-  }
   const c=cfg.guardCabin;
   const hut=new V(c.x,0,c.z).sub(start).dot(dir);
   for(const [a,d] of [[5,hut-4.5],[hut+4.5,length-3]]){
     if(d-a<2.0) continue;
-    stripe(at(a,2.1),at(d,2.1));
-    for(let s=a;s+2<=d;s+=1.1) stripe(at(s,.24),at(s+2,2.1));
+    stripe(at(a,2.1),at(d,2.1),false);
+    for(let s=a;s+2<=d;s+=1.1) stripe(at(s,.24),at(s+2,2.1),true);
   }
 }
 
@@ -377,7 +372,12 @@ export function campusLandmarks(scene:T.Scene,entries:Map<string,SiteFeature>,an
     if(path) westWall(b,path);
     cabin(b,angle);
     entryBooth(b,angle);
-    if(road) parking(b,road);
+    function stripe(p:Vec,q:Vec){
+      const rotation=yaw(bearing(p,q)).multiply(new T.Quaternion().setFromAxisAngle(new V(1,0,0),-Math.PI/2));
+      b.add("bike parking",()=>new T.PlaneGeometry(),"paint",p.clone().lerp(q,.5),
+        new V(p.distanceTo(q),.075,1),rotation,false);
+    }
+    if(road) bikeStripes(road,stripe);
     const boundary=compoundWall(b);
     const result=b.finish();
     const wall=result.root.children.filter(o=>o instanceof T.Mesh &&
