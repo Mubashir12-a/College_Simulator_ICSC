@@ -3,10 +3,10 @@ import * as T from "three";
 // One soft contact pass for feet and tyres. The campus-wide sun map covers
 // more than 400 metres and cannot resolve these small areas consistently.
 export function contacts(parent:T.Group){
-  type Patch={p:T.Vector3,width:number,depth:number,heading?:()=>number};
+  type Patch={p:T.Vector3,width:number,depth:number,heading?:()=>number,owner?:{active:boolean}};
   const patches:Patch[]=[];
-  function add(p:T.Vector3,width:number,depth:number,heading?:()=>number){
-    patches.push({p,width,depth,heading});
+  function add(p:T.Vector3,width:number,depth:number,heading?:()=>number,owner?:{active:boolean}){
+    patches.push({p,width,depth,heading,owner});
   }
   function batch(){
     const mask=new Uint8Array(64*64*4);
@@ -21,10 +21,11 @@ export function contacts(parent:T.Group){
       patches.length);
     mesh.frustumCulled=false;parent.add(mesh);
     const obj=new T.Object3D();
-    return {update(camera:T.Vector3){
+    return {update(camera:T.Vector3,radius:number){
       let count=0;
-      for(const {p,width,depth,heading} of patches){
-        if(camera.distanceToSquared(p)>2500)continue;
+      for(const {p,width,depth,heading,owner} of patches){
+        if(owner&&!owner.active)continue;
+        if(camera.distanceToSquared(p)>Math.min(2500,radius*radius))continue;
         obj.position.copy(p);obj.position.y+=.014;
         obj.rotation.y=heading?.()??0;
         obj.scale.set(width,1,depth);obj.updateMatrix();

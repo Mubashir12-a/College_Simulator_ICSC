@@ -1,4 +1,6 @@
-import {campusLife,walkView} from "./life/campus";
+import {walkMeter} from "./life/performance";
+import {readCampus} from "./life/campusAdapter";
+import {campusLife} from "./life/campus";
 import type {Wardrobe} from "./life/people";
 import {streetCenter} from "./scene/northQuadrangles";
 ﻿import {campusLandmarks} from "./scene/campusLandmarks";
@@ -285,14 +287,17 @@ async function start(){
       site.setAcademicBuildings(obstacles);
       const start=select("walkStart").value;
       const onField=start==="field";
-      const view=walkView(start,obstacles);
-      const life=wardrobe&&input("life").checked?campusLife(scene,wardrobe,obstacles,site.entries,
-        landmarks.config,site.getGroundElevationAt,layer3D.visible,input("field").checked):undefined;
-      exitWalk=enterWalk(engine,obstacles,grid,root,joystick,(x,z,foot)=>{
+      const map=readCampus(obstacles,site.entries,landmarks.config);
+      const view=map.view(start);
+      const meter=new URLSearchParams(location.search).has("perf")?walkMeter(renderer):undefined;
+      const life=wardrobe&&input("life").checked?campusLife(scene,wardrobe,map,
+        site.getGroundElevationAt,layer3D.visible,input("field").checked,renderer,camera,meter):undefined;
+      const leave=enterWalk(engine,obstacles,grid,root,joystick,(x,z,foot)=>{
         buildings.updatePassage(Math.hypot(x-streetCenter[0],z-streetCenter[1])<6);
         return site.getGroundElevationAt(x,z,foot);
       },el("elev"),
         view?.yaw??(onField?-Math.PI/2:angle),view?.spawn??(onField?[-30,40]:spawn),layer3D.visible?{...colliders,garden:site.garden.root.visible?site.garden:undefined}:undefined,input("field").checked,life);
+      exitWalk=()=>{meter?.dispose();leave()};
     }
   }
   function shortcut(e:KeyboardEvent){

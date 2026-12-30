@@ -38,8 +38,10 @@ export function department(parent:T.Group,people:Wardrobe){
   }
   lattice(0);
   const local=new T.Vector3();
-  function update(dt:number,camera:T.Vector3){
+  function update(dt:number,camera:T.Vector3,detail:number){
     const distance=camera.distanceTo(group.position);
+    group.visible=distance<32;
+    if(!group.visible&&clock===0)return;
     local.copy(camera).sub(group.position).applyAxisAngle(T.Object3D.DEFAULT_UP,-yaw);
     const blocked=clock>=3&&clock<5.6&&students.some(({mesh})=>
       Math.abs(local.x-mesh.position.x)<.59&&local.z>mesh.position.z&&local.z-mesh.position.z<.77);
@@ -49,6 +51,7 @@ export function department(parent:T.Group,people:Wardrobe){
     if(opening!==gap){opening=gap;lattice(gap);}
     const walk=T.MathUtils.smoothstep(clock,3,5.6);
     for(const [i,student] of students.entries()){
+      student.detail(distance/detail);
       const s=i?1:-1,mesh=student.mesh;
       mesh.position.set(s*(.318+.675*gap),0,-.52+2.85*walk);
       mesh.rotation.y=s*1.45*T.MathUtils.smoothstep(clock,5,6);

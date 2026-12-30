@@ -14,7 +14,10 @@ function model(bike:boolean,id:number):Model{
   const color=paint[id%paint.length];
   let parts:T.BufferGeometry[]=[];
   function add(g:T.BufferGeometry,c:number,x:number,y:number,z:number,rx=0,ry=0,rz=0){
-    g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z);
+    if(rx)g.rotateX(rx);
+    if(ry)g.rotateY(ry);
+    if(rz)g.rotateZ(rz);
+    g.translate(x,y,z);
     const geo=g.index?g.toNonIndexed():g;
     geo.deleteAttribute('uv');
     const n=geo.attributes.position.count,colors=new Float32Array(n*3),rgb=new T.Color(c);
@@ -23,11 +26,11 @@ function model(bike:boolean,id:number):Model{
     parts.push(geo);
   }
   function box(c:number,x:number,y:number,z:number,w:number,h:number,d:number,r=.012,rx=0,ry=0,rz=0){
-    add(r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d),c,x,y,z,rx,ry,rz);
+    add(r>=.036?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d),c,x,y,z,rx,ry,rz);
   }
   function bar(c:number,a:number[],b:number[],r:number){
     const p=new V(...a),q=new V(...b),mid=p.clone().lerp(q,.5);
-    const g=new T.CylinderGeometry(r,r,p.distanceTo(q),8);
+    const g=new T.CylinderGeometry(r,r,p.distanceTo(q),6);
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new V(0,1,0),q.sub(p).normalize()));
     add(g,c,mid.x,mid.y,mid.z);
   }
@@ -39,10 +42,10 @@ function model(bike:boolean,id:number):Model{
   const radius=bike?.223:.314,track=bike?0:.745;
   const axles=bike?[-.58,.63]:[-1.21,1.22];
   const thickness=bike?.116:.193;
-  add(new T.TorusGeometry(radius-thickness*.33,thickness*.33,10,30),rubber,0,0,0,0,Math.PI/2);
+  add(new T.TorusGeometry(radius-thickness*.33,thickness*.33,6,16),rubber,0,0,0,0,Math.PI/2);
   bar(trim,[-thickness*.39,0,0],[thickness*.39,0,0],radius*.705);
   for(const s of [-1,1]){
-    add(new T.TorusGeometry(radius*.66,.012,6,24),chrome,s*thickness*.4,0,0,0,Math.PI/2);
+    add(new T.TorusGeometry(radius*.66,.012,4,12),chrome,s*thickness*.4,0,0,0,Math.PI/2);
     for(let j=0;j<6;j++){
       const a=j*Math.PI/3,x=s*thickness*.41;
       bar(chrome,[x,0,0],[x,Math.cos(a)*radius*.65,Math.sin(a)*radius*.65],bike?.012:.021);
@@ -157,50 +160,167 @@ function model(bike:boolean,id:number):Model{
 }
 const inkColor=0x131821;
 
+// Distant vehicles use a single opaque silhouette. The wheels are baked
+// into the parked pose, so no moving parts or transparent passes are needed.
+function silhouette(two:boolean,id:number){
+  const parts:T.BufferGeometry[]=[];
+  const color=paint[id],radius=two?.223:.314;
+  function add(g:T.BufferGeometry,x:number,y:number,z:number,c:number){
+    const geom=g.toNonIndexed().translate(x,y,z);
+    const colors=new Float32Array(geom.attributes.position.count*3),rgb=new T.Color(c);
+    for(let i=0;i<colors.length;i+=3)rgb.toArray(colors,i);
+    geom.setAttribute("color",new T.BufferAttribute(colors,3));parts.push(geom);
+  }
+  function box(c:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0){
+    add(new T.BoxGeometry(w,h,d).rotateX(rx),x,y,z,c);
+  }
+  const wheels=two?[0]:[-.75,.75];
+  for(const x of wheels)for(const z of two?[-.58,.63]:[-1.21,1.22]){
+    const width=two?.115:.198;
+    add(new T.CylinderGeometry(radius,radius,width,9).rotateZ(Math.PI/2),x,radius,z,rubber);
+    add(new T.CylinderGeometry(radius*.58,radius*.58,width+.008,7).rotateZ(Math.PI/2),x,radius,z,chrome);
+  }
+  if(two){
+    const sport=id===2||id===4||id===6;
+    box(trim,0,.293,0,.39,.11,.99);
+    box(color,0,.54,-.37,.42,.394,.94,-.1);
+    box(rubber,0,.742,-.37,.43,.126,.94,.1);
+    box(color,0,.642,.50,sport?.12:.37,.77,.17,-.23);
+    if(sport)box(color,0,.72,.19,.389,.36,.49);
+    box(trim,0,1.035,.411,.69,.051,.091);
+    box(lamp,0,.969,.49,.241,.126,.12);
+    box(0xd31c22,0,.67,-.853,.31,.082,.056);
+    box(whitePlate,0,.51,-.853,.197,.098,.036);
+    for(const s of [-1,1]){
+      box(trim,s*.29,1.15,.42,.016,.19,.02);
+      box(trim,s*.29,1.25,.42,.128,.085,.041);
+    }
+  }else{
+    const roof=id%3===0?1.626:1.482;
+    box(color,0,.725,0,1.721,.426,3.91);
+    box(color,0,.411,0,1.68,.277,1.71);
+    for(const side of [-1,1]){
+      box(color,0,.447,1.741*side,1.66,.307,.408);
+      box(lamp,.54*side,.761,1.966,.459,.126,.04);
+      box(0xa61a26,.59*side,.782,-1.966,.389,.121,.038);
+      box(trim,.753*side,1.184,-.3,.12,.55,.082);
+    }
+    const cab=new T.BoxGeometry(1.595,roof-.9,2.81);
+    const pos=cab.attributes.position;
+    for(let i=0;i<pos.count;i++)if(pos.getY(i)>0){
+      pos.setX(i,pos.getX(i)*.845);
+      pos.setZ(i,pos.getZ(i)>0?.695:id%3===1?-.75:-1.124);
+    }
+    add(cab,0,(roof+.9)/2,-.297,0x263543);
+    box(color,0,roof,id%3===1?-.33:-.51,1.406,.09,id%3===1?1.5:1.86);
+    box(trim,0,.687,1.97,.692,.195,.039);
+  }
+  return mergeGeometries(parts);
+}
+const whitePlate=0xe8e7db;
+
 export function fleet(parent:T.Group){
   const models=new Map<number,Model>();
-  const parked=new Map<Piece,T.Matrix4[]>(),instances:T.InstancedMesh[]=[];
-  function build(bike:boolean,id:number,stationary=false){
-    const key=id%paint.length+(bike?10:0);
-    if(!models.has(key))models.set(key,model(bike,id%paint.length));
-    const m=models.get(key)!;
-    const root=new T.Group();
+  const proxies=new Map<number,T.BufferGeometry>();
+  const proxyMat=new T.MeshLambertMaterial({vertexColors:true});
+  const batches=new Map<number,{two:boolean,id:number,matrices:T.Matrix4[],positions:T.Vector3[],near:boolean[]}>();
+  const instances:T.InstancedMesh[]=[];
+  const refresh:((camera:T.Vector3,detail:number,radius:number)=>void)[]=[];
+  function getModel(two:boolean,id:number){
+    const key=id+(two?10:0);
+    if(!models.has(key))models.set(key,model(two,id));
+    return models.get(key)!;
+  }
+  function proxy(two:boolean,id:number){
+    const key=id+(two?10:0);
+    if(!proxies.has(key))proxies.set(key,silhouette(two,id));
+    return proxies.get(key)!;
+  }
+  function park(two:boolean,index:number,p:T.Vector3,yaw:number){
+    const id=index%paint.length,key=id+(two?10:0);
+    if(!batches.has(key))batches.set(key,{two,id,matrices:[],positions:[],near:[]});
+    const batch=batches.get(key)!;
+    const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(0,yaw,two?.081:0));
+    batch.matrices.push(m.setPosition(p));batch.positions.push(p);batch.near.push(false);
+  }
+  function build(bike:boolean,id:number){
+    const m=getModel(bike,id);
+    const root=new T.Group(),full=new T.Group(),far=new T.Mesh(proxy(bike,id),proxyMat);
+    root.add(full,far);parent.add(root);
     const wheels:T.Mesh[]=[];
     function mount(piece:Piece,x=0,y=0,z=0){
       const mesh=new T.Mesh(piece.geo,piece.mat);
-      mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);
+      mesh.position.set(x,y,z);mesh.receiveShadow=true;full.add(mesh);
       return mesh;
     }
-    mount(m.body);mount(m.glass);
+    const body=mount(m.body),glass=mount(m.glass);
     for(const z of m.axles)for(const side of bike?[0]:[-1,1])
       wheels.push(mount(m.wheel,side*m.track,m.radius,z));
-    if(!stationary)parent.add(root);
-    return {root,advance(travel:number,steer:number){
+    return {root,detail(distance:number){
+      full.visible=distance<(full.visible?24:21);
+      far.visible=!full.visible;
+    },advance(travel:number,steer:number,speed=0,acceleration=0){
+      // Bounded suspension and weight transfer. Wheels stay on the road.
+      const turn=steer*speed*speed;
+      const lean=T.MathUtils.clamp(-turn*(bike?.052:.009),-.17,.17);
+      if(bike)root.rotation.z=lean;
+      else{
+        body.rotation.z=glass.rotation.z=lean;
+        body.rotation.x=glass.rotation.x=-acceleration*.003;
+        body.position.y=glass.position.y=-.003*Math.abs(acceleration);
+      }
       for(const wheel of wheels){
         wheel.rotation.order="YXZ";
         wheel.rotation.x+=travel/m.radius;
         if(wheel.position.z>0)wheel.rotation.y=steer;
       }
-      if(bike)root.rotation.z=-steer*.4;
-    },park(){
-      root.updateMatrixWorld();
-      for(const mesh of root.children as T.Mesh[]){
-        const part=mesh===root.children[0]?m.body:mesh===root.children[1]?m.glass:m.wheel;
-        if(!parked.has(part))parked.set(part,[]);
-        parked.get(part)!.push(mesh.matrixWorld.clone());
-      }
+
     }};
   }
+  function instance(geo:T.BufferGeometry,material:T.Material,count:number){
+    const mesh=new T.InstancedMesh(geo,material,count);
+    mesh.receiveShadow=true;mesh.count=0;
+    instances.push(mesh);parent.add(mesh);
+    return mesh;
+  }
   function batch(){
-    for(const [part,matrices] of parked){
-      const mesh=new T.InstancedMesh(part.geo,part.mat,matrices.length);
-      matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
-      mesh.receiveShadow=mesh.castShadow=true;
-      instances.push(mesh);parent.add(mesh);
+    for(const {two,id,positions,matrices,near} of batches.values()){
+      const n=matrices.length;
+      const far=instance(proxy(two,id),proxyMat,n);
+      const m=getModel(two,id);
+      const body=instance(m.body.geo,m.body.mat,n),glass=instance(m.glass.geo,m.glass.mat,n);
+      const wheels=instance(m.wheel.geo,m.wheel.mat,n*(two?2:4));
+      const axles=m.axles.flatMap(z=>(two?[0]:[-m.track,m.track]).map(x=>new T.Matrix4().makeTranslation(x,m.radius,z)));
+      const temp=new T.Matrix4();
+      const all=[body,glass,wheels,far];
+      refresh.push((camera,detail,radius)=>{
+        for(const mesh of all)mesh.count=0;
+        for(let i=0;i<n;i++){
+          const d=positions[i].distanceToSquared(camera);
+          if(d>radius*radius)continue;
+          near[i]=d<((near[i]?13:11)*detail)**2;
+          const matrix=matrices[i];
+          if(near[i]){
+            body.setMatrixAt(body.count++,matrix);glass.setMatrixAt(glass.count++,matrix);
+            for(const axle of axles)wheels.setMatrixAt(wheels.count++,temp.multiplyMatrices(matrix,axle));
+          }else far.setMatrixAt(far.count++,matrix);
+        }
+        for(const mesh of all){
+          mesh.visible=mesh.count>0;
+          if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere()}
+        }
+      });
     }
   }
-  return {build,batch,dispose(){
+  const last=new T.Vector3(Infinity,0,0);
+  let prior=-1;
+  return {build,park,batch,update(camera:T.Vector3,detail:number,radius:number){
+    if(prior===detail&&last.distanceToSquared(camera)<.64)return;
+    last.copy(camera);prior=detail;
+    for(const update of refresh)update(camera,detail,radius);
+  },dispose(){
     instances.forEach(mesh=>mesh.dispose());
+    proxyMat.dispose();proxies.forEach(g=>g.dispose());
     for(const {body,glass,wheel} of models.values()){
       body.geo.dispose();wheel.geo.dispose();glass.geo.dispose();body.mat.dispose();glass.mat.dispose();
     }

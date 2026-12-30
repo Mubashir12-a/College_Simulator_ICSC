@@ -1,6 +1,8 @@
 // Original campus uniforms and jointed anatomy. Coordinates in metres, facing +Z.
 // Run with node tools/people.mjs to regenerate the shared skin library.
 import * as T from 'three';
+import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js';
+await MeshoptSimplifier.ready;
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {writeFile} from 'node:fs/promises';
 
@@ -38,7 +40,15 @@ function character(name,id){
         const p=new V(x+offset+w*Math.sin(a),y,z+d*Math.cos(a));
         const factor=shape?.(p,a,i)??1;
         positions.push(...p.toArray());
-        colors.push(...new T.Color(color).multiplyScalar(factor).toArray());
+        // Bake soft occlusion under the jaw, at the cuffs and inside the
+        // trouser legs. This costs no extra texture samples or draw calls.
+        const inward=Math.max(0,-Math.sign(x)*Math.sin(a));
+        const legShade=color===trouser?inward*.25:0;
+        const collarShade=color===cloth?.21*Math.exp(-((p.y-1.455)**2)/.002):0;
+        const seamShade=color===cloth&&blend?.17*inward:0;
+        const neckShade=color===skin&&b===spine?.3:0;
+        const shade=1-legShade-collarShade-seamShade-neckShade;
+        colors.push(...new T.Color(color).multiplyScalar(factor*shade).toArray());
         indices.push(b,other,0,0);weights.push(1-mix,mix,0,0);
         const u=base+i*n+j,v=base+i*n+(j+1)%n;
         if(i)faces.push(u-n,v-n,u,u,v-n,v);
@@ -158,7 +168,24 @@ function character(name,id){
     geo.setAttribute(key,key==='skinIndex'?new T.Uint16BufferAttribute(data,size):new T.Float32BufferAttribute(data,size));
   }
   geo.setIndex(faces);geo.computeVertexNormals();
+  // Bake the detail levels offline. All four use the same joints and
+  // vertex weights. The browser only switches the index buffer.
+  const source=geo.index.array;
+  const lod=[8800,2650,950,360].map(limit=>MeshoptSimplifier.simplify(
+    source,geo.attributes.position.array,3,Math.min(source.length,limit*3),.05,['Prune'])[0]);
+  // Compact the union to keep skinning data and GPU uploads small.
+  const used=[...new Set(lod.flatMap(indices=>Array.from(indices)))];
+  const remap=new Uint16Array(geo.attributes.position.count);
+  used.forEach((old,i)=>remap[old]=i);
+  for(const attribute of Object.values(geo.attributes)){
+    const n=attribute.itemSize, packed=new attribute.array.constructor(used.length*n);
+    used.forEach((old,i)=>packed.set(attribute.array.subarray(old*n,old*n+n),i*n));
+    attribute.array=packed;attribute.count=used.length;
+  }
+  const levels=lod.map(indices=>indices.map(i=>remap[i]));
+  geo.setIndex(new T.BufferAttribute(levels[0],1));
   const body=new T.SkinnedMesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.81}));
+  body.userData.lod=levels.slice(1).map(indices=>Buffer.from(indices.buffer,indices.byteOffset,indices.byteLength).toString('base64'));
   body.name=name;body.add(bones[0]);body.bind(new T.Skeleton(bones));
   return body;
 }
