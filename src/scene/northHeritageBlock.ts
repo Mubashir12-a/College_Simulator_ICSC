@@ -12,16 +12,16 @@ const footprint=map.buildings.find(b=>b.facadePreset==="north_heritage_block")!.
 const origin=lerp(footprint[6],footprint[5],.5);
 const yaw=Math.atan2(footprint[5][1]-footprint[6][1],footprint[5][0]-footprint[6][0]);
 const cos=Math.cos(yaw),sin=Math.sin(yaw);
-const landing=1.94, tread=.42, rampLength=7.2;
+const landing=2.25, tread=.42, rampLength=7.2;
 export function terraceElevation(x:number,z:number){
   const dx=x-origin[0],dz=z-origin[1];
   const u=dx*cos+dz*sin,out=dz*cos-dx*sin;
-  if(Math.abs(u)<=7 && out>=-1.45 && out<=landing+3*tread){
+  if(Math.abs(u)<=7.35 && out>=-1.45 && out<=landing+3*tread){
     if(out<=landing)return .9;
     if(out<=landing+tread)return .75;
     return out<=landing+2*tread ? .6 : .45;
   }
-  if(u>7&&u<=7+rampLength&&out>=.15&&out<=1.55) return .9-.6*(u-7)/rampLength;
+  if(u>7.35&&u<=7.35+rampLength&&out>=.15&&out<=1.55) return .9-.6*(u-7.35)/rampLength;
   return 0;
 }
 
@@ -135,8 +135,8 @@ export function northHeritageBlock(p:Corner[],face:Face,screen=(active:boolean)=
   const full=[[0,0],[1,0],[1,1],[0,1]];
   const {at,box,panel}=frame(origin,p[5]);
   // Four stone levels plus a separate east-west incline.
-  box("rcc",-7,0,-landing,14,.9,landing+1.45);
-  for(let i=0;i<3;i++) box("rcc",-7,0,-landing-(i+1)*tread,14,.75-i*.15,tread);
+  box("rcc",-7.35,0,-landing,14.7,.9,landing+1.45);
+  for(let i=0;i<3;i++) box("rcc",-7.35,0,-landing-(i+1)*tread,14.7,.75-i*.15,tread);
   // Stagger the joints across the four cut-stone treads.
   for(let i=0;i<4;i++){
     const y=.9-.15*i,d=-landing-i*tread;
@@ -146,16 +146,16 @@ export function northHeritageBlock(p:Corner[],face:Face,screen=(active:boolean)=
     }
   }
   // Keep the underside of the wedge on grade.
-  const end=7+rampLength;
+  const end=7.35+rampLength;
   for(const d of [-1.55,-.15]){
-    const side=[at(7,0,d),at(end,0,d),at(end,.3,d),at(7,.9,d)];
+    const side=[at(7.35,0,d),at(end,0,d),at(end,.3,d),at(7.35,.9,d)];
     face("rcc",d===-1.55?side:side.reverse());
   }
-  face("rcc",[at(7,.9,-1.55),at(end,.3,-1.55),at(end,.3,-.15),at(7,.9,-.15)]);
+  face("rcc",[at(7.35,.9,-1.55),at(end,.3,-1.55),at(end,.3,-.15),at(7.35,.9,-.15)]);
   face("rcc",[at(end,0,-1.55),at(end,0,-.15),at(end,.3,-.15),at(end,.3,-1.55)]);
   for(const d of [-1.52,-.18]){
-    for(let i=0;i<=36;i++) box("stone",7+i*.2,.9-i/60,d,.029,.93,.029);
-    for(const y of [1.04,1.81]) box("stone",7,y,d-.014,rampLength,.05,.055,-.6);
+    for(let i=0;i<=36;i++) box("stone",7.35+i*.2,.9-i/60,d,.029,.93,.029);
+    for(const y of [1.04,1.81]) box("stone",7.35,y,d-.014,rampLength,.05,.055,-.6);
   }
   // Exact ground and roof deck over the concave surveyed polygon.
   // Return the back edge of the soffit around the taller entrance hall.
@@ -267,34 +267,35 @@ export function northHeritageBlock(p:Corner[],face:Face,screen=(active:boolean)=
     }
   }
   const join=lerp(p[8],p[9],.36);
-  roof(p[8],join,p[7],lerp(join,p[11],.5),"rust");
+  roof(p[8],join,p[7],lerp(join,p[11],.5),"oxideRedRoofMat");
   roof(p[7],lerp(join,p[11],.5),p[4],p[11],"silver");
   const transition=lerp(p[11],p[12],.73);
   roof(p[4],p[11],front(12.36),transition,"silver");
-  roof(front(12.36),transition,front(25),p[12],"rust");
-  roof(front(25),p[12],front(30.6),lerp(p[12],p[1],.34),"rust");
-  roof(front(30.6),lerp(p[12],p[1],.34),front(43),p[1],"rust");
-  roof(front(43),p[1],p[3],p[2],"rust");
+  roof(front(12.36),transition,front(25),p[12],"silver");
+  roof(front(25),p[12],front(30.6),lerp(p[12],p[1],.34),"silver");
+  roof(front(30.6),lerp(p[12],p[1],.34),front(43),p[1],"silver");
+  roof(front(43),p[1],p[3],p[2],"silver");
 
-  function twins(a:Corner,b:Corner,count:number,f:Finish){
+  function gables(a:Corner,b:Corner,f:Finish,centers:number[]){
     const {length,box,at}=frame(a,b);
-    for(let i=0;i<count;i++){
-      const center=length*(i+.5)/count;
-      for(const cx of [center-1.42,center+1.42]){
-        const half=1.42;
+    for(const [i,t] of centers.entries()){
+      const center=length*t;
+      for(const cx of i?[center]:[center-Math.min(1.42,length*.136),center+Math.min(1.42,length*.136)]){
+        const half=(i?2.15:1.42)*Math.min(1,length/10.4);
         face("shadow",[at(cx-half,4.5,-.74),at(cx+half,4.5,-.74),at(cx,5.31,-.74)]);
         for(let j=-3;j<=3;j++) box("frame",cx+j*.31,4.51,-.78,.04,.74-.17*Math.abs(j),.05);
         for(const sign of [-1,1]){
           const x=sign<0?cx-half:cx,y=sign<0?4.5:5.31;
           box("fascia",x,y-.08,-.92,half,.14,.29,-sign*.81);
           const lip=at(cx+half*sign,4.56,-.92),peak=at(cx,5.37,-.92);
-          face(count===3&&i===2?"rust":f,[lip,peak,at(cx,5.37,2.78),at(cx+half*sign,4.56,-.37)],
+          face(f,[lip,peak,at(cx,5.37,2.78),at(cx+half*sign,4.56,-.37)],
             [[0,0],[0,.6],[1.3,.6],[.19,0]]);
         }
       }
     }
   }
-  twins(p[8],p[7],1,"rust");twins(p[4],front(25),3,"silver");
+  gables(p[8],p[7],"oxideRedRoofMat",[.71,.22]);
+  gables(p[4],front(25),"silver",[.18,.49]);
 
   // Secondary tower at the eastern plinth jog.
   const east=frame(front(25),front(30.6));
@@ -348,7 +349,7 @@ export function northHeritageBlock(p:Corner[],face:Face,screen=(active:boolean)=
   for(const x of [-half,3.86])box("thinBrick",x,0,.72,half-3.86,7.68,7.25);
   for(const s of [-1,1]){
     box("thinBrick",s<0?-half:2.5,0,0,half-2.5,spring,.75);
-    box("fascia",s<0?-half-.014:half,6.52,1.76,.014,3.07,6.21);
+    box("fascia",s<0?-half-.014:half,4.6,.72,.014,4.99,7.25);
     box("granite",s*leg-39*unit,.9,-.04,78*unit,spring-.9,.06);
     // Offset along the curve normal to keep a constant stone width at the crown.
     const arch=(i:number,offset:number,d:number)=>{

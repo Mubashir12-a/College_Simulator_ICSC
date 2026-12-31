@@ -12,6 +12,59 @@ const court={x:-22,z:-10,angle:Math.PI/2};
 const postOffsets=[-4.6,4.6];
 export const courtPoles=postOffsets.map(d=>({x:court.x+d*Math.sin(court.angle),z:court.z+d*Math.cos(court.angle),radius:.045}));
 
+// Follow the surveyed north touchline, with clearance for the spectator steps.
+const [west,east]=config.fieldVertices.slice(5,7);
+const direction=Math.atan2(east[1]-west[1],east[0]-west[0]);
+// Keep the first goal and project its centre across to the opposite fence.
+const tx=Math.cos(direction),tz=Math.sin(direction);
+const gx=west[0]+17*tx,gz=west[1]+17*tz;
+const [a,b]=config.fieldVertices.slice(21,23);
+const slope=(b[1]-a[1])/(b[0]-a[0]);
+const span=(a[1]-gz+slope*(gx-a[0]))/(tx+slope*tz);
+const goals=[1,-1].map(side=>(u:number,h:number,d:number)=>{
+  const depth=(side===1?0:span)+side*(3.15+d);
+  return new T.Vector3(gx+side*u*tx-depth*tz,h+.012,gz+side*u*tz+depth*tx);
+});
+export const goalPosts=goals.flatMap(point=>[-2.8,2.8].map(u=>{
+  const {x,z}=point(u,0,0);
+  return {x,z,radius:.055};
+}));
+function footballGoals(field:T.Group,white:T.Material){
+  const matrices:T.Matrix4[]=[],lines:number[]=[];
+  function tube(a:T.Vector3,b:T.Vector3,r=.042){
+    const axis=b.clone().sub(a),length=axis.length();
+    matrices.push(new T.Matrix4().compose(a.lerp(b,.5),
+      new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis.normalize()),new T.Vector3(r,length,r)));
+  }
+  for(const p of goals){
+    for(const u of [-2.8,2.8]){
+      tube(p(u,0,0),p(u,2.35,0),.055);
+      tube(p(u,.04,0),p(u,.04,-1.5));
+      tube(p(u,.04,-1.5),p(u,2.35,0));
+      for(let i=1;i<14;i++){
+        const d=i/14;
+        lines.push(...p(u,0,-1.5*d).toArray(),...p(u,2.35*(1-d),-1.5*d).toArray());
+      }
+    }
+    tube(p(-2.8,2.35,0),p(2.8,2.35,0),.055);
+    tube(p(-2.8,.04,-1.5),p(2.8,.04,-1.5));
+    for(const sign of [-1,1])for(let i=-46;i<47;i++){
+      const x=i*.12;
+      for(const h of [Math.max(0,-2.8-x),Math.min(2.35,2.8-x)]){
+        if(x+2.35< -2.8||x>2.8)continue;
+        lines.push(...p(sign*(x+h),h,-1.5*(1-h/2.35)).toArray());
+      }
+    }
+  }
+  const frame=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,10),white,matrices.length);
+  matrices.forEach((m,i)=>frame.setMatrixAt(i,m));
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.Float32BufferAttribute(lines,3));
+  const net=new T.LineSegments(geometry,new T.LineBasicMaterial({transparent:true,opacity:.38,depthWrite:false}));
+  field.add(frame,net);
+  return ()=>{frame.dispose();frame.geometry.dispose();geometry.dispose();net.material.dispose()};
+}
+
 // Colour and wear share the same map, including edge opacity and chalk.
 function fieldMaterials(anisotropy:number){
   let seed=156;
@@ -313,6 +366,7 @@ export function playingField(materials:Materials,anisotropy:number){
   const field=new T.Group(), pitch=new T.Group();
   const turf=fieldTurf(anisotropy,pitch);
   const grass=slab(points,.01,turf.turf);
+  const releaseGoals=footballGoals(field,m.tape);
   field.add(turf.tufts);
   const curb=rim(points,.25,.3,materials.plinth);
   const courtGroup=volleyball(m);
@@ -351,7 +405,7 @@ export function playingField(materials:Materials,anisotropy:number){
   }
   function dispose(){
     for(const child of courtGroup.children) if(child instanceof T.InstancedMesh) child.dispose();
-    turf.dispose();
+    releaseGoals();turf.dispose();
     marble.map?.dispose();marble.roughnessMap?.dispose();marble.dispose();
     concrete.dispose();
     palette.dispose();

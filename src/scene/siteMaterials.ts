@@ -6,7 +6,7 @@ export function siteMaterials(anisotropy:number){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
     return seed/4294967296;
   }
-  function surface(base:string, meters:number, grain:number, blocks=false,grass=false){
+  function surface(base:string, meters:number, grain:number, blocks=false,grass=false,west=false){
     const canvas=document.createElement("canvas");
     canvas.width=canvas.height=512;
     const ctx=canvas.getContext("2d")!;
@@ -16,6 +16,12 @@ export function siteMaterials(anisotropy:number){
       for(let y=0;y<512;y+=32) for(let x=0;x<512;x+=64){
         const start=x-(y%64?32:0);
         const tone=Math.floor(random()*24)+153;
+        if(west){
+          const red=((x/64+y/32)%4)<2;
+          ctx.fillStyle=red?"#a35e48":"#ada9a0";
+          ctx.fillRect(start+1,y+1,62,30);ctx.fillRect(start+513,y+1,62,30);
+          continue;
+        }
         ctx.fillStyle=`rgb(${tone+4},${tone+3},${tone})`;
         for(const u of [start,start+512]) ctx.fillRect(u+1,y+1,62,30);
       }
@@ -46,8 +52,11 @@ export function siteMaterials(anisotropy:number){
     road:surface("#686a69",4,44), footpath:surface("#696c6a",3.2,24,true),
     lawn:surface("#849559",7,54,false,true), tree_box:surface("#927458",3,44),
     plinth:surface("#bcb6aa",4,23),
+    gardenPath:surface("#77503e",3,20,true),
+    westBrick:surface("#655c53",2.6,34,true,false,true),
     marker:new T.MeshBasicMaterial({color:0xf2d79e})
   };
+  materials.gardenPath.color.set(0xb78b73);
   return {materials,dispose(){
     for(const m of Object.values(materials)){m.map?.dispose();m.dispose()}
   }};

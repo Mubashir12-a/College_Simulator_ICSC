@@ -142,14 +142,13 @@ export function plazaNotices(anisotropy:number){
   c.fillStyle="#1e2122";c.fillRect(0,0,512,256);
   c.fillStyle="#d7d4bb";c.font="bold 19px Georgia";
   c.fillText("NOTICE BOARD",18,26);
-  for(let i=0;i<8;i++){
-    c.save();
-    c.translate(67+126*(i%4),85+104*Math.floor(i/4));
-    c.rotate((rnd()-.5)*.13);
-    c.fillStyle=i%3?"#f4f3ed":"#dedfda";c.fillRect(-36,-45,72,90);
-    c.fillStyle="#3d4344";c.fillRect(-21,-36,42,4);
-    for(let j=0;j<10;j++)c.fillRect(-30,-25+j*6,31+28*rnd(),1.4);
-    c.fillStyle="#8e3d29";c.fillRect(-2,-43,5,5);
+  for(const [x,y,w,h,tilt] of [[55,109,64,93,-.08],[129,86,74,84,.06],[185,168,61,96,-.11],
+      [272,125,92,121,.03],[367,71,76,53,-.07],[373,173,55,78,.1],[458,128,60,203,-.02]]){
+    c.save();c.translate(x,y);c.rotate(tilt);c.scale(w/72,h/100);
+    c.fillStyle=x===458?"#c9dbcc":x%2?"#eeeae0":"#d6d5ca";c.fillRect(-36,-50,72,100);
+    c.fillStyle="#373e45";c.fillRect(-23,-42,46,5);
+    for(let j=0;j<12;j++)c.fillRect(-29,-30+j*6,28+30*rnd(),1.7);
+    c.fillStyle="#ab3722";c.fillRect(-2,-49,5,5);
     c.restore();
   }
   const map=new T.CanvasTexture(canvas);
@@ -256,3 +255,4 @@ export function paintLeaves(c:CanvasRenderingContext2D,random:()=>number){
       c.restore();
     }
 }
+

@@ -1,8 +1,8 @@
-import {neObstacles} from "./neSportsCorner";
+import {neWalls,neObstacles} from "./neSportsCorner";
 import {academicPlan} from "./academicInteriors";
 import {westQuad,eastQuad} from "./northQuadrangles";
 ﻿import {eastRailFootprints} from "./northHeritageBlock";
-import {backrestThickness,courtPoles} from "./playingField";
+import {backrestThickness,courtPoles,goalPosts} from "./playingField";
 import type {LandmarkColliders} from "../types/landmarks";
 import type { BuildingEntry, Corner } from "../types/mapData";
 
@@ -55,6 +55,7 @@ export function collision(buildings:Iterable<BuildingEntry>, width:number, heigh
   const trunks:{x:number,z:number,radius:number}[]=[];
   for(const e of entries){
     trunks.push(...neObstacles(e));
+    for(const footprint of neWalls(e))walls.push(obstacle({footprint}));
     const block=academicPlan(e);
     if(block){
       block.build(()=>{},()=>{});
@@ -107,7 +108,7 @@ export function collision(buildings:Iterable<BuildingEntry>, width:number, heigh
       });
     });
   }
-  const circles=[...trunks,...(landmarks?.trunks??[]),...(landmarks?.garden?.shrubs??[]),...(fieldVisible?courtPoles:[])];
+  const circles=[...trunks,...(landmarks?.trunks??[]),...(landmarks?.garden?.shrubs??[]),...(fieldVisible?[...courtPoles,...goalPosts]:[])];
   for(const circle of circles){
     walls.push(p=>{
       const x=p[0]-circle.x,z=p[1]-circle.z,min=radius+circle.radius;

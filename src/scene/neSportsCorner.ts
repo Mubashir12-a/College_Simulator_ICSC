@@ -8,6 +8,37 @@ type P=[number,number,number];
 type Edge=ReturnType<ReturnType<typeof facadeFrames>["frame"]>;
 const white="ne_white_garden_block",sports="ne_sports_green_strip";
 const main=(e:BuildingEntry)=>e.facadePreset===sports&&e.footprint.length===8;
+// Two five-foot rises from the sports apron. Each tread and landing
+// supplies both its rendered top and its walk height.
+const rise=1.524,frontLevel=.32+rise,rearLevel=frontLevel+rise;
+type Deck=[number,number,number,number,number];
+function stairs(x:number,z:number,base:number):Deck[]{
+  return Array.from({length:8},(_,i)=>[x+i*.28,z,x+(i+1)*.28,z+1.65,base+(i+1)*rise/8]);
+}
+const frontDeck:Deck[]=[
+  ...stairs(75.2,-7.15,.32),
+  [76.7,-12.14,78.6,-7.15,frontLevel],
+  [77.44,-7.15,78.6,-5.5,frontLevel],
+  [76,-5.5,78.6,-.6,frontLevel],
+  [78.6,-12.14,85.4,-10.1,frontLevel]
+];
+const rearDeck:Deck[]=[
+  ...stairs(85.4,-12.14,frontLevel),
+  [87.64,-12.14,90,-9.7,rearLevel]
+];
+function decks(e:BuildingEntry){
+  if(e.renderMode!=="pbr"||e.facadePreset!==sports)return [];
+  return main(e)?frontDeck:rearDeck;
+}
+export function sportsSurfaces(entries:BuildingEntry[]){
+  const steps=entries.flatMap(decks);
+  return (x:number,z:number)=>{
+    let height=0;
+    for(const [a,b,c,d,y] of steps)
+      if(x>=a&&x<=c&&z>=b&&z<=d)height=Math.max(height,y);
+    return height;
+  };
+}
 // Road / Plaza 4 and 2 outer edges. Share the survey coordinates with the walk surface.
 const roadEdge=(name:string,start:number,end:number)=>
   siteData.features.find(f=>f.name===name)!.points.slice(start,end) as Corner[];
@@ -16,12 +47,28 @@ const gardenApron:Corner[]=[...roadEdge("Road / Plaza 4",28,43),
 const sportsApron:Corner[]=[...roadEdge("Road / Plaza 2",0,8),
   [77.76,12.82],[102.15,12.18],[102,-15],[78,-15]];
 const garden:Corner[]=[[59.6,-33],[61,-38],[59.9,-42],[75,-30],[74,-25],[72,-20],[76,-18]];
-const grove:Corner[]=[[74,-14],[78,-13.4],[81,-13],[85,-13.8]];
+const grove:Corner[]=[[80,-14.4],[78,-13.4],[81,-13],[85,-13.8]];
 const arch:Corner[]=[[57.78,-26.8],[61.18,-26.8]];
 const board:Corner[]=[[76.8,-10.4],[75.4,-8]];
 function fixtures(e:BuildingEntry){
   return e.facadePreset===white?{trees:garden,posts:arch,apron:gardenApron}:
     main(e)?{trees:grove,posts:board,apron:sportsApron}:null;
+}
+const shed:Corner[]=[[73,-9.95],[75.6,-9.95],[75.6,-15.45],[73,-15.45]];
+const border:Corner[]=Array.from({length:13},(_,i)=>{
+  const t=i/12;
+  return [71.15+3.6*t,-11.6+8*t-.42*Math.sin(t*Math.PI)];
+});
+export function neWalls(e:BuildingEntry):Corner[][]{
+  if(!decks(e).length)return [];
+  const edge=(a:number,b:number,c:number,d:number):Corner[]=>[[a,b],[c,b],[c,d],[a,d]];
+  if(!main(e))return [
+    edge(85.4,-12.19,90,-12.14),edge(85.4,-10.49,87.64,-10.44),
+    edge(87.64,-9.7,90,-9.65),edge(87.59,-10.49,87.64,-9.7)
+  ];
+  return [edge(76.7,-12.19,85.4,-12.14),edge(76.65,-12.14,76.7,-7.15),
+    edge(75.2,-7.2,77.44,-7.15),edge(75.2,-5.5,77.44,-5.45),
+    edge(75.95,-5.5,76,-.6),edge(76,-.6,78,-.55),edge(78.6,-10.1,85.4,-10.05),shed,...border.slice(1).map((b,i):Corner[]=>[border[i],b,[b[0]+.19,b[1]],[border[i][0]+.19,border[i][1]]])];
 }
 export function neObstacles(e:BuildingEntry){
   const site=e.renderMode==="pbr"&&fixtures(e);
@@ -61,6 +108,9 @@ export function neFoliage(entries:BuildingEntry[],group:T.Group,palette:Building
 }
 
 export function neSportsCorner(entry:BuildingEntry,face:Parameters<typeof facadeFrames>[0]){
+  const emit=face;
+  let lift=0;
+  face=(finish,points,uv)=>emit(finish,lift?points.map(([x,y,z]):P=>[x,y+lift,z]):points,uv);
   const frames=facadeFrames(face),frame=frames.frame,p=entry.footprint;
   const academic=entry.facadePreset===white,annex=p.length===6;
   const wall=academic?"neWhitePlasterMat":"sportsGreyPlasterMat";
@@ -70,6 +120,17 @@ export function neSportsCorner(entry:BuildingEntry,face:Parameters<typeof facade
       const vertices=tri.map((i):P=>[ring[i][0],y,ring[i][1]]);
       face(f,vertices.reverse(),vertices.map(([x,,z])=>[x/4,z/4]));
     }
+  }
+  if(main(entry)){
+    const hut=frame(shed[0],shed[1]);
+    hut.box("teal",0,.32,0,2.6,2.42,5.5);
+    hut.box("emerald",-.09,2.68,-.11,2.78,.14,5.72,0,.25);
+    hut.box("frame",.43,.32,-.06,1.74,2.09,.08);
+    for(let i=0;i<14;i++)hut.box("teal",.46+i*.12,.34,-.09,.107,2.02,.05);
+    border.slice(1).forEach((b,i)=>{
+      const run=frame(border[i],b);
+      run.box("neWhitePlasterMat",-.008,.32,0,run.length+.016,.75,.18);
+    });
   }
   const site=fixtures(entry);
   if(site){
@@ -99,6 +160,13 @@ export function neSportsCorner(entry:BuildingEntry,face:Parameters<typeof facade
       box("frame",-.04,1.02,-.08,w+.08,1.76,.12);
       panel("score",0,1.05,-.09,w,1.7);
     }
+  }
+  if(!academic){
+    const level=annex?rearLevel:frontLevel;
+    for(const [a,b,c,d,y] of decks(entry)){
+      frame([a,d],[c,d]).box("rcc",0,.3,0,c-a,y-.3,d-b);
+    }
+    lift=level-.34;
   }
   floor(p,.34,"rcc");
   function rail({box}:Edge,x:number,y:number,d:number,w:number,rise=0){
@@ -155,7 +223,7 @@ export function neSportsCorner(entry:BuildingEntry,face:Parameters<typeof facade
   }
   p.forEach((a,i)=>{
     const edge=frame(a,p[(i+1)%p.length]),{box,panel,length:w}=edge;
-    panel("rcc",0,0,0,w,.34);
+    panel("rcc",0,-lift,0,w,.34+lift);
     if(academic){
       if(i===1)return whiteFront(edge);
       panel(wall,0,.34,0,w,eaves-.34);
