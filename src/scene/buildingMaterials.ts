@@ -179,11 +179,11 @@ export function buildingMaterials(maxAnisotropy:number){
       weather(c);
     }));
   }
-  function tin(rust:boolean,light=false){
-    const map=tile(light?"#bfc3c1":rust?"#9e9c94":"#c6c7c3",14,c=>{
+  function tin(rust:boolean,light=false,oxide=false){
+    const map=tile(oxide?"#7c3e32":light?"#bfc3c1":rust?"#9e9c94":"#bcc4c0",14,c=>{
       if(rust) for(let i=0;i<(light?34:260);i++){
         const x=random()*512,y=random()*512;
-        c.fillStyle=i%2?"#91432a65":"#67332441";
+        c.fillStyle=oxide?(i%2?"#bfc1b97a":"#d1d0c558"):i%2?"#91432a65":"#67332441";
         for(let j=0;j<10;j++) c.fillRect(x+random()*23,y+random()*26,random()*6,random()*58);
       }
       for(let i=0;i<512;i++){
@@ -588,8 +588,15 @@ export function buildingMaterials(maxAnisotropy:number){
   const academicLED=new T.MeshStandardMaterial({emissive:0xfff8e8,emissiveIntensity:.86});
   const academicGlass=new T.MeshStandardMaterial({color:0x426479,transparent:true,opacity:.38,roughness:.17,metalness:.18,depthWrite:false});
   const northeast={
+    libraryBlue:new T.MeshStandardMaterial({color:0x7da8bd,roughness:.71}),
+    libraryArch:boardMap(512,192,c=>{
+      c.fillStyle="#181719";c.fillRect(0,0,512,192);
+      c.fillStyle="#fffdf3";c.textAlign="center";c.font="bold 42px Arial";
+      c.fillText("MOULANA RASOOL SHAH",256,79,488);
+      c.fillText("MEMORIAL LIBRARY",256,149,452);
+    }),
     greenStoneStripMat:mineral(rubbleTile(true)),
-    neRoof:tin(true,true),
+    neRoof:tin(true,true),oxideRedRoofMat:tin(true,false,true),
     sportsGreyPlasterMat:mineral(tile("#c9cec8",9)),
     neWhitePlasterMat:mineral(tile("#eef0ed",7)),
     sportsWhiteWindowMat:boardMap(512,512,c=>{
@@ -695,32 +702,14 @@ export function plazaSigns(anisotropy:number){
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(anisotropy,8);
     return new T.MeshStandardMaterial({map,roughness:.8,emissiveMap:map,emissive:0x454545});
   }
-  const welcome=sign(512,320,c=>{
-    const navy="#13294d",gold="#d4983d";
-    c.fillStyle="#f6f0df";c.fillRect(0,0,512,320);
-    c.fillStyle=navy;c.fillRect(0,268,512,52);
-    c.strokeStyle=gold;c.lineWidth=5;c.strokeRect(7,7,498,306);
-    c.fillStyle="#175744";c.beginPath();c.arc(57,57,35,0,Math.PI*2);c.fill();c.stroke();
-    c.strokeStyle="#faf3c9";c.lineWidth=2;
-    for(const s of [-1,1]){
-      c.beginPath();c.moveTo(57,65);c.lineTo(57+s*18,59);c.lineTo(57+s*18,40);
-      c.lineTo(57,46);c.closePath();c.stroke();
-    }
-    c.textAlign="center";c.fillStyle="white";c.font="bold 10px Arial";c.fillText("1961",57,78);
-    c.fillStyle=navy;c.font="bold 32px Georgia";c.fillText("ISLAMIA COLLEGE",294,51);
-    c.font="bold 16px Arial";c.fillText("OF SCIENCE & COMMERCE, SRINAGAR",294,77,374);
-    c.font="italic 82px Georgia";c.fillText("Welcome",256,173);
-    for(const s of [-1,1]){
-      c.fillStyle=gold;c.beginPath();c.moveTo(256+s*163,204);c.lineTo(256+s*236,204);
-      c.lineTo(256+s*216,224);c.lineTo(256+s*236,245);c.lineTo(256+s*163,245);c.fill();
-    }
-    c.fillStyle=gold;c.fillRect(70,190,372,49);
-    c.fillStyle=navy;c.fillRect(74,194,364,41);
-    c.fillStyle="#ffdf94";c.font="bold 21px Georgia";c.fillText("Islamia College",256,222);
-    c.fillStyle="white";c.font="bold 14px Arial";c.fillText("IN THE SERVICE OF HUMANITY SINCE 1961",256,295);
+  const direction=sign(256,80,c=>{
+    c.fillStyle="#254169";c.fillRect(0,0,256,80);
+    c.fillStyle="white";c.font="bold 32px Arial";c.fillText("<  LIBRARY",24,52);
   });
   const directory=sign(256,384,c=>{
     c.fillStyle="#104d3c";c.fillRect(0,0,256,384);
+    c.fillStyle="#c5ac8266";
+    for(let i=1;i<150;i++)c.fillRect(3+i*17%54,378-(i*37%68),1+i%5,2);
     c.lineWidth=3;c.strokeStyle="#e5d284";c.strokeRect(6,6,244,372);
     c.textAlign="center";c.fillStyle="#fee398";c.font="bold 26px Georgia";c.fillText("DIRECTORY",128,48);
     c.textAlign="left";c.font="bold 19px Arial";
@@ -730,5 +719,5 @@ export function plazaSigns(anisotropy:number){
       c.fillStyle="#fffdeb";c.fillText(line,24,100+49*i,212);
     });
   });
-  return {welcome,directory};
+  return {direction,directory};
 }

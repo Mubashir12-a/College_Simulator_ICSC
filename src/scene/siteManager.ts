@@ -1,4 +1,4 @@
-import {neAprons} from "./neSportsCorner";
+import {neAprons,sportsSurfaces} from "./neSportsCorner";
 import {academicPlan} from "./academicInteriors";
 import mapData from "../data/mapData.json";
 import type {BuildingEntry} from "../types/mapData";
@@ -26,8 +26,9 @@ const retired=new Set([
 ]);
 export function migrateSite(old:SiteFeature[],version=1){
   const revised=(source.features as unknown as SiteFeature[]).filter(f=>
+    (version<12 && ["Road / Plaza 4","Road / Plaza 2","Footpath 5"].includes(f.name)) ||
     (version<10 && ["Lawn 16","Lawn 17"].includes(f.name)) ||
-    (version<9 && f.name==="West court and van yard") || (version<8 && ["Road / Plaza 4","Plinth 19"].includes(f.name)) ||
+    (version<13 && f.id==="519fa67f-bcf0-4c99-b02a-3bc968c8a4b1" /* West court and van yard */) || (version<8 && ["Road / Plaza 4","Plinth 19"].includes(f.name)) ||
     (version<7 && ["Plinth 19","Road / Plaza 4","Footpath 11","Tower apron","Gate garden"].includes(f.name)) || (version<4 && ["Road / Plaza 1","Road / Plaza 2","Road / Plaza 3","Road / Plaza 4","Footpath 5"].includes(f.name)));
   const records=new Map<string,SiteFeature>();
   for(const f of old) if(!retired.has(f.id)){
@@ -97,7 +98,7 @@ function roadPaint(entries:Map<string,SiteFeature>){
       road.points.every(([x,z],j)=>x===original.points[j][0] && z===original.points[j][1]);
   });
   if(surveyed && one && two && three && four){
-    const west=offset(one.points,-(one.widthM??10.56)/2,false);
+    const west=offset(one.points,-(one.widthM??10.56)/2+.9,false);
     // Follow exposed curb faces where the road slab runs beneath Plinth 19,
     // Footpath 11 and the four-step heritage landing.
     const northCurb:SitePoint[]=[
@@ -123,7 +124,18 @@ function roadPaint(entries:Map<string,SiteFeature>){
     // The survey combines straight corridors and junctions in two outlines.
     // Mark only their straight interiors, never the throat or Library apron.
     dashed([[-62.2,78],[-55.2,18],[-54.3,2],[-52.8,-7]],.309,pads);
-    // Leave the north parking aisle clear of center dashes.
+    // Local frontage coordinates parallel to the surveyed building line.
+    const northPoint=(x:number,d:number):SitePoint=>[x-d*.16,-33.6+.16*x+d*.987];
+    for(const [start,count] of [[-46.6,4],[-11.7,12]]){
+      const end=start+count*2.57;
+      const stall=(x:number,d:number):SitePoint=>start< -30?[x,-35.65+d]:northPoint(x,d);
+      for(const d of [.44,5.24])strip([stall(start,d),stall(end,d)],.311,false,.076);
+      for(let i=0;i<=count;i++){
+        const x=start+i*2.57;
+        strip([stall(x,.44),stall(x,5.24)],.311,false,.076);
+      }
+    }
+    dashed([[-52.8,-7],[-51,-16],[-48,-23],[-44,-26],[-39,-28],[-35,-29.5],[-31,-29.8],northPoint(-22,7.6),northPoint(58,7.6)],.311);
     const outsideLoop=pads.filter(p=>p!==two);
     dashed([[76.6,26],[77.4,43],[78.5,69],[78.5,84]],.309,outsideLoop);
     dashed([[54,111],[34,109.6],[13,107.4]],.309,outsideLoop);
@@ -137,7 +149,7 @@ function roadPaint(entries:Map<string,SiteFeature>){
       if(road.shapeMode==="ribbon")dashed(road.points,road.elevationM+.009,pads);
     }
   }
-  if(roads.some(f=>f.name==="West court and van yard")) yardPaint(strip);
+  yardPaint(strip);
   const geometry=new T.BufferGeometry();
   geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
   return geometry;
@@ -183,9 +195,11 @@ export function siteManager(scene:T.Scene,anisotropy:number,warn:(s:string)=>voi
   const heritage=eastHandrails();
   scene.add(heritage);
   let aprons=neAprons(mapData.buildings as BuildingEntry[]);
+  let sportsHeight=sportsSurfaces(mapData.buildings as BuildingEntry[]);
   let blocks=mapData.buildings.map(b=>academicPlan(b as BuildingEntry));
   function setAcademicBuildings(entries:BuildingEntry[]){
     aprons=neAprons(entries);
+    sportsHeight=sportsSurfaces(entries);
     blocks=entries.map(academicPlan);
   }
   function getGroundElevationAt(x:number,z:number,currentFootY?:number){
@@ -193,10 +207,13 @@ export function siteManager(scene:T.Scene,anisotropy:number,warn:(s:string)=>voi
       const height=block?.elevation(x,z,currentFootY);
       if(height)return height;
     }
-    let y=Math.max(ground.ground(x,z),garden.elevation(x,z));
+    const lawn=garden.elevation(x,z);
+    if(lawn<0)return lawn;
+    let y=Math.max(ground.ground(x,z),lawn);
     for(const [id,f] of entries){
       if(f.kind!=="tree_box" && f.elevationM>y && surfaces.get(id)!.includes(x,z)) y=f.elevationM;
     }
+    if(x>73&&x<91&&z<0&&z>-13)y=Math.max(y,sportsHeight(x,z));
     if(x>57&&z<14&&aprons.some(p=>contains(p,x,z)))y=Math.max(y,.32);
     return heritage.visible?Math.max(y,quadElevation(x,z),terraceElevation(x,z),eastGateElevation(x,z)):y;
   }
@@ -220,7 +237,7 @@ export function siteManager(scene:T.Scene,anisotropy:number,warn:(s:string)=>voi
     }
     if(f.id===fountainLawnId&&heritage.visible&&
        pondOpening.every(([x,z])=>area.includes(x,z)))holes.push(pondOpening);
-    const mesh=slab(points,f.elevationM,materials[f.kind],holes);
+    const mesh=slab(points,f.elevationM,f.name==="Footpath 5"?materials.westBrick:materials[f.kind],holes);
     mesh.castShadow=f.kind==="plinth";
     group.add(mesh);
     if(f.kind==="tree_box"){
@@ -254,7 +271,7 @@ export function siteManager(scene:T.Scene,anisotropy:number,warn:(s:string)=>voi
     entries.forEach(render);
     refreshPaint();
   }
-  function data():SiteData{return {version:11,units:"meters",features:[...entries.values()]}}
+  function data():SiteData{return {version:13,units:"meters",features:[...entries.values()]}}
   function persist(){
     try{localStorage.setItem(key,JSON.stringify(data()))}
     catch{warn("Local save failed. Download siteData.json to keep changes.")}
@@ -314,7 +331,7 @@ export function siteManager(scene:T.Scene,anisotropy:number,warn:(s:string)=>voi
     const saved=JSON.parse(localStorage.getItem(key)??"null");
     if(saved && (saved.version??1)<source.version){
       // Retain a restore point before replacing the old entrance traces.
-      localStorage.setItem(key+".before-layout-v11",JSON.stringify(saved));
+      localStorage.setItem(key+".before-layout-v13",JSON.stringify(saved));
       load(migrateSite(saved.features,saved.version));
       persist();
     }else load(saved?.features??source.features);

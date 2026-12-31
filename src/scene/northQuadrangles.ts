@@ -96,6 +96,9 @@ function plan(east:boolean){
   const a=east?-16:-88,b=east?66:-20,h=n-15,k=east?16.25:10.8;
   const walls:Corner[][]=[],trees:{x:number,z:number,radius:number}[]=[];
   const solid=(u:number,v:number,w:number,t:number)=>walls.push([quadPoint(u,v),quadPoint(w,v),quadPoint(w,t),quadPoint(u,t)]);
+  // Projecting pilasters below the plaza tower.
+  if(!east)solid(-26.8,k,-23.4,k+.25);
+  if(east)for(const x of [4.8,7.2,7.8,10.2])for(const z of [-5.4,-3])solid(x-.04,z-.04,x+.04,z+.04);
   const routes=network(east,l,r,n,x,z);
   const rooms:Rect[]=[];
   const bays:{a:Corner;b:Corner;posts:number[]}[]=[];
@@ -269,6 +272,25 @@ export function northQuadrangles(east:boolean,emit:Face){
       if(!door)box("fascia",u-.12,y-.09,-.19,width+.24,.1,.21);
     }
   }
+  function plazaWing(F:ReturnType<typeof frame>,start:number,end:number){
+    const {box,at,panel}=F;
+    const count=Math.round((end-start)/3.22),w=(end-start)/count;
+    box("foundationBlockMat",start,0,0,end-start,.41,.26);
+    box("grey",start,.41,0,end-start,4.16,.19);
+    box("slate",start,4.22,-.28,end-start,.33,.32);
+    for(let j=0;j<count;j++){
+      const x=start+j*w,m=x+w/2;
+      box("slate",x,.4,-.25,.23,3.83,.31);
+      panel("glass",x+.23,1.1,-.04,w-.25,3.08);
+      for(let t=1;t<24;t++)panel("frame",x+.22+t*(w-.23)/24,1.1,-.081,t%6?.022:.06,3.09);
+      for(let t=1;t<=5;t++)box("frame",x+.23,1.1+t*.6,-.11,w-.23,.047,.08);
+      box("dado",x+.23,.4,-.18,w-.23,.75,.2);
+      box("dado",m-.69,1.15,-.18,1.38,.54,.21);
+      emit("dado",[at(m-.69,1.69,-.18),at(m+.69,1.69,-.18),at(m,2.2,-.18)],
+        [[0,0],[.38,0],[.19,.14]]);
+      for(const sign of [-1,1])box("grey",sign<0?m-.69:m,sign<0?1.69:2.2,-.2,.69,.05,.21,-sign*.51);
+    }
+  }
   for(const [i,w] of q.wings.entries()){
     const [u,v]=w.start,[U,V]=w.end,L=Math.hypot(U-u,V-v),dx=(U-u)/L,dz=(V-v)/L;
     const pt=(t:number,d:number)=>quadPoint(u+dx*t+dz*d,v+dz*t-dx*d);
@@ -281,7 +303,10 @@ export function northQuadrangles(east:boolean,emit:Face){
       const exterior=frame(pt(L,D),pt(0,D));
       for(const [f,t] of ranges){
         const A=f===0?f-w.pre:f,B=t===L?t+w.post:t;
-        if(!east&&i===1){
+        if(!east&&i===2&&f===0){
+          facade(exterior,L-B,-33.6-l,false);
+          plazaWing(exterior,-33.6-l,L-A);
+        }else if(!east&&i===1){
           facade(exterior,L-B,L-13.5,false);facade(exterior,L-10.5,L-A,false);
         }else facade(exterior,L-B,L-A,false);
       }
@@ -322,9 +347,9 @@ export function northQuadrangles(east:boolean,emit:Face){
 
   // Adjacent slopes share both endpoints of each hip.
   const rectangle=(A:number,B:number,C:number,D:number)=>[[A,B],[C,B],[C,D],[A,D]];
-  function slope(A:number[],B:number[],C:number[],D:number[],y=4.52,Y=6.8){
+  function slope(A:number[],B:number[],C:number[],D:number[],y=4.52,Y=6.8,oxide=false){
     const length=Math.hypot(B[0]-A[0],B[1]-A[1]);
-    face("silver",[A,B,C,D].map(([u,v],i)=>at(u,i<2?y:Y,v)),
+    face(oxide?"oxideRedRoofMat":"silver",[A,B,C,D].map(([u,v],i)=>at(u,i<2?y:Y,v)),
       [[0,0],[length/3,0],[length/3,2.8],[0,2.8]]);
     const eave=frame(quadPoint(A[0],A[1]),quadPoint(B[0],B[1]));
     eave.box("fascia",0,y-.18,-.045,length,.18,.09);
@@ -346,11 +371,12 @@ export function northQuadrangles(east:boolean,emit:Face){
   for(let i=0;i<4;i++){
     if(east&&i===2)continue; // The heritage street roof spans this side.
     const j=(i+1)%4;
-    slope(outside[i],outside[j],ridge[j],ridge[i]);
+    const red=east?(i===1||i===3):i===1;
+    slope(outside[i],outside[j],ridge[j],ridge[i],4.52,6.8,red);
     // Keep the two inner eaves parallel to their ridges up to the street return.
     const A=east&&i===3?[l+.46,inside[i][1]]:inside[i];
     const B=east&&i===1?[r-.46,inside[j][1]]:inside[j];
-    slope(A,B,ridge[j],ridge[i]);
+    slope(A,B,ridge[j],ridge[i],4.52,6.8,red);
   }
   // Returns across the ends of the north and south wings.
   for(const X of [a,b]){
@@ -375,9 +401,9 @@ export function northQuadrangles(east:boolean,emit:Face){
     {
       const [A,B,C,D]=[-20,-28.5,-16,k];
       facade(frame(quadPoint(C,B),quadPoint(A,B)),0,C-A,false);
-      facade(frame(quadPoint(A,D+.01),quadPoint(C,D+.01)),0,C-A,false);
+      plazaWing(frame(quadPoint(A,D+.01),quadPoint(C,D+.01)),0,C-A);
       {
-        for(const X of [A,C])slope([X,B-.35],[X,D+.35],[-18,D+.35],[-18,B-.35],3.95,5.05);
+        for(const X of [A,C])slope([X,B-.35],[X,D+.35],[-18,D+.35],[-18,B-.35],3.95,5.05,true);
         for(const Z of [B,D]){
           const tri=[at(A,3.92,Z),at(C,3.92,Z),at(-18,5.05,Z)];
           face("plaster",tri);face("plaster",[...tri].reverse());
@@ -421,8 +447,35 @@ export function northQuadrangles(east:boolean,emit:Face){
   }else{
     pave(x-2.3,-56,x+2.3,-55);
     pave(-91,z-2.3,-89,z+2.3);
-    pave(-30.75,10.8,-20,15.8,.345);
+    const tower=ground.frame(quadPoint(-26.8,k+.38),quadPoint(-23.4,k+.38));
+    // The tower rises through the roof without entering the rooms below.
+    tower.box("powder",0,4.99,0,3.4,2.93,3.4);
+    tower.box("slate",-.07,4.93,-.06,3.54,.12,.5);
+    tower.box("slate",-.12,7.92,-.12,3.64,.16,3.64);
+    tower.box("grey",-.22,8.08,-.22,3.84,.13,3.84);
+    tower.panel("frame",1.34,6.72,-.01,.72,.85);
+    for(let j=0;j<7;j++)tower.box("slate",1.34,6.76+j*.12,-.052,.72,.034,.06);
+    const gable=ground.frame(quadPoint(-22,k),quadPoint(-21,k));
+    const {at:peak}=gable;
+    emit("frame",[peak(-1.85,5.38,-.73),peak(1.85,5.38,-.73),peak(0,6.82,-.73)]);
+    for(let j=1;j<7;j++){
+      const w=3.56*(1-j/7);
+      gable.box("slate",-w/2,5.38+j*.19,-.78,w,.05,.07);
+    }
+    for(const sign of [-1,1]){
+      const x=sign<0?-2:0,y=sign<0?5.31:6.87;
+      gable.box("silver",x,y,-.86,2,.11,4.55,-sign*1.56);
+      gable.box("fascia",x,y-.08,-.91,2,.16,.12,-sign*1.56);
+    }
 
+  }
+  if(east)for(const u of [6,9]){
+    const corners=rectangle(u-1.2,-5.4,u+1.2,-3);
+    corners.forEach(([x,z],i)=>{
+      const next=corners[(i+1)%4];
+      ground.frame(quadPoint(x,z),quadPoint(x+1,z)).box("fascia",-.035,.34,-.035,.07,2.42,.07);
+      emit("fascia",[at(x,2.76,z),at(u,3.37,-4.2),at(next[0],2.76,next[1])]);
+    });
   }
   const gap=east?5.08:4.99;
   const cut=east?gap:1.25;
@@ -620,7 +673,7 @@ function buildPavilion(frames:ReturnType<typeof facadeFrames>,face:Face){
 }
 
 // One batch per repeated detail, shared by both quadrangles where applicable.
-export function courtyardDetails(group:T.Group,palette:BuildingPalette,eastId?:string,westId?:string){
+export function courtyardDetails(group:T.Group,palette:BuildingPalette,eastId?:string,westId?:string,roofs:{id:string;points:T.Vector3[];pg:boolean}[]=[]){
   const V=T.Vector3;
   let triangles=0,instances=0;
   function add(mesh:T.Mesh,ids:string[]){
@@ -662,12 +715,57 @@ export function courtyardDetails(group:T.Group,palette:BuildingPalette,eastId?:s
       const across=new V(du*c-dv*s,0,du*s+dv*c);
       const up=new V(across.z,pitch,-across.x).normalize();
       const normal=new V().crossVectors(across,up);
-      for(const dist of [1.65,3.63])for(let t=3;t<L-2.6;t+=1.13){
-        if(w.gate&&Math.abs(t-w.gate)<4.1)continue;
+      for(const dist of (i===0||q===eastQuad?[1.13,3.04,4.95]:[1.1,3.04]))for(let t=1.35;t<L-1.3;t+=1.1){
+        if(w.gate&&Math.abs(t-w.gate)<(i===0?2.32:4.1))continue;
         if(q===westQuad&&i===0&&Math.abs(u+t-stage.x)<5)continue;
         const center=new V(...at(u+du*t+dv*dist,5.12+lift+(dist+.46)*pitch+.055,v+dv*t-du*dist));
         panels.put(id,new T.Matrix4().makeBasis(across,up,normal).setPosition(center));
       }
+    }
+  }
+  // Outer face of the connector, across the ridge from the inner west bank.
+  if(eastId){
+    const slope=2.28/8.49;
+    const axis=new V(s,0,-c),up=new V(c,slope,s).normalize();
+    const normal=new V().crossVectors(axis,up).negate();
+    for(const d of [1.25,3.2,5.15])for(let z=-49;z<-5;z+=1.1){
+      const center=new V(...at(-16.49+d,5.12+lift+d*slope+.055,z));
+      panels.put(eastId,new T.Matrix4().makeBasis(axis.clone().negate(),up,normal).setPosition(center));
+    }
+  }
+  // Fit each rack to a single roof triangle, including the skewed end hip.
+  for(const {id,points:[a,b,c,d],pg} of roofs){
+    const x=b.clone().sub(a).normalize();
+    const lower=b.clone().sub(a).length();
+    const normal=x.clone().cross(d.clone().sub(a)).normalize();
+    const up=normal.clone().cross(x);
+    const height=d.clone().sub(a).dot(up);
+    const westFront=!pg&&a.x< -30;
+    const rows=pg||westFront?1:Math.min(3,Math.floor((height-.25)/1.88));
+    const triangles=[new T.Triangle(a,b,c),new T.Triangle(a,c,d)];
+    const down=new V(0,-1,0);
+    const project=(p:T.Vector3)=>{
+      const ray=new T.Ray(p.clone().addScaledVector(down,-4),down);
+      for(const tri of triangles){
+        const hit=ray.intersectTriangle(tri.a,tri.b,tri.c,false,new V());
+        if(hit)return hit;
+      }
+    };
+    for(let j=0;j<rows;j++)for(let t=.75;t<lower-.65;t+=1.1){
+      const h=height-1.14-j*1.88;
+      const center=a.clone().addScaledVector(x,t).addScaledVector(up,h);
+      if(!pg&&!westFront&&(center.x<4.4||center.x>23.9&&center.x<31.5))continue;
+      const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
+        project(center.clone().addScaledVector(x,u*.53).addScaledVector(up,v*.91)));
+      const [sw,se,ne,nw]=corners;
+      if(!sw||!se||!ne||!nw)continue;
+      // Preserve the shared eave spacing across a non-planar hip.
+      const right=se.clone().sub(sw).add(ne.clone().sub(nw)).normalize();
+      const rise=nw.clone().sub(sw).add(ne.clone().sub(se)).normalize();
+      const twist=Math.abs(sw.y+ne.y-se.y-nw.y)/4;
+      if(twist>.04)continue;
+      center.y=(sw.y+se.y+ne.y+nw.y)/4+.045+twist;
+      panels.put(id,new T.Matrix4().makeBasis(right,rise,right.clone().cross(rise).normalize()).setPosition(center));
     }
   }
   panels.finish();
@@ -965,6 +1063,11 @@ function corridorNetwork(q:ReturnType<typeof plan>,face:Face){
       const item=sides.get(key)??{z,axis,sign,runs:[]};
       item.runs.push([A,B]);sides.set(key,item);
     }
+  }
+  // Green rubble facing below the Library court windows, clear of the gate.
+  if(!east){
+    base.box("greenStoneStripMat",-85,.34,-10.85,30.2,.86,.06);
+    base.box("fascia",-85,1.2,-10.87,30.2,.055,.09);
   }
   for(const [a,b,c,d] of q.rooms){
     base.box("foundationBlockMat",a,0,-d,c-a,deck,d-b);

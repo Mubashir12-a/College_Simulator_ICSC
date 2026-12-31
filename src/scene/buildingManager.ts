@@ -33,7 +33,7 @@ export function greybox(entry: BuildingEntry) {
   return mesh;
 }
 
-const finishRevision=13;
+const finishRevision=14;
 type Changes = {version?:number; entries:BuildingEntry[], removed:string[]};
 export function buildingManager(scene:T.Scene, warn:(message:string)=>void, anisotropy:number){
   const palette=buildingMaterials(anisotropy);
@@ -164,6 +164,7 @@ export function buildingManager(scene:T.Scene, warn:(message:string)=>void, anis
       if((changes.version??0)<finishRevision){
         changes.entries=changes.entries.map(item=>{
           const target=base.find(f=>f.id===item.id);
+          if((changes.version??0)>=13)return item;
           if(target?.facadePreset==="ne_sports_green_strip"||target?.facadePreset==="ne_white_garden_block")return {...item,...target,notes:item.notes??target.notes};
           if((changes.version??0)>=12)return item;
           if(target?.facadePreset==="library_mgmt_veranda"||target?.facadePreset==="library_itss_block")

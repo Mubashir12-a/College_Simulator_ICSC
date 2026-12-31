@@ -45,11 +45,21 @@ export function libraryBuilding(L:number,D:number,face:Face,box:Box){
     function window(cx:number,y:number,w:number,h:number,curved=false,grille=false){
       const x=cx-w/2,z=grille ? .16:.25;
       panel("glass",x,y,z,w,h);
-      if(curved){
+      if(curved&&side!==0){
         for(let i=0;i<16;i++){
           const p=(j:number)=>point(cx-w/2*Math.cos(Math.PI*j/16),y+h+.47*Math.sin(Math.PI*j/16),z);
           face("glass",[point(cx,y+h,z),p(i+1),p(i)]);
         }
+      }
+      if(side===0){
+        // Deep shadow reveals, pale steel casements and narrow security bars.
+        const trim=grille?"slate":"grey";
+        for(const u of [x,x+w-.071])block(trim,u,y,z-.13,.071,h,.14);
+        for(const v of [0,h-.07])block(trim,x,y+v,z-.13,w,.07,.14);
+        for(let j=1;j<5;j++)block(trim,x+j*w/5,y,z-.08,.042,h,.08);
+        for(let j=1;j<(grille?25:16);j++)block("shadow",x+j*w/(grille?25:16),y,z-.14,.017,h,.022);
+        for(const v of [.32,.74])block(trim,x,y+h*v,z-.115,w,.037,.06);
+        return;
       }
       for(let i=0;i<=4;i++){
         const u=i/4;
@@ -72,21 +82,41 @@ export function libraryBuilding(L:number,D:number,face:Face,box:Box){
       block("stucco",left,0,0,width,sill,.37);
       block("stucco",left,head,0,width,3-head,.37);
       window(cx,sill,width,head-sill,false,!central);
+      if(central&&side===0){
+        for(let j=-9;j<=9;j++)block("slate",cx+j*.146,.31,-.04,.024,2.49,.039);
+        block("slate",cx-1.42,1.51,-.06,2.84,.045,.05);
+      }
       if(central) block("frame",cx-.92,.31,.12,1.84,2.52,.14);
       for(const upper of [false,true]){
         const base=upper?7:3.42, top=upper?10.42:6.55;
         const r=major?2.02:1.72,spring=top-r-.26;
         for(const u of [i*bay,cx+r]) block("stucco",u,base,0,bay/2-r,top-base,.36);
+        if(side===0){
+          for(let j=0;j<20;j++){
+            const rim=(k:number)=>point(cx-r*Math.cos(k*Math.PI/20),spring+r*Math.sin(k*Math.PI/20),.31);
+            face("libraryBlue",[point(cx,spring,.31),rim(j+1),rim(j)]);
+          }
+        }
         arch(cx,spring,r,"azure",-.018,.066,top);
-        if(central&&!upper) arch(cx,spring,r+.068,"clay",-.024,.16);
+        if(central&&!upper&&side!==0) arch(cx,spring,r+.068,"clay",-.024,.16);
         for(const x of [cx-r,cx+r-.056]) block("azure",x,base,-.02,.056,spring-base,.055);
-        window(cx,base+.49,major?3.18:2.56,upper?1.54:1.23,!upper);
+        if(side===0){
+          const w=upper?3.04:3.28,h=upper?1.62:1.7;
+          block("shadow",cx-w/2-.06,base+.42,.27,w+.12,h+.13,.05);
+          window(cx,base+.49,w,h);
+        }else window(cx,base+.49,major?3.18:2.56,upper?1.54:1.23,!upper);
       }
     }
     if(!major) continue;
     block("frame",mid-3.66,6.34,-.19,7.32,.94,.1);
     panel("board",mid-3.6,6.36,-.202,7.2,.9);
     if(side===0){
+      // Bend the lettering and backing together over the entrance grille.
+      const plaque=(t:number,h:number)=>point(mid+2.85*t-1.425,2.73+1.43*t*(1-t)+h,-.32);
+      for(let j=0;j<24;j++){
+        const a=j/24,b=(j+1)/24;
+        face("libraryArch",[plaque(a,0),plaque(b,0),plaque(b,.65),plaque(a,.65)],[[a,0],[b,0],[b,1],[a,1]]);
+      }
       arch(mid,2.22,1.31,"frame",-.2,.095);
       for(let k=-4;k<=4;k++) block("frame",mid+k*.27,2.22,-.19,.03,Math.sqrt(1.31**2-(k*.27)**2),.04);
       continue;

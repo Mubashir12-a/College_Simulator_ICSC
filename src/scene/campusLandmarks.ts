@@ -11,7 +11,7 @@ import {landmarkMaterials,randomSequence} from "./landmarkMaterials";
 import {entranceGate} from "./entranceGate";
 import {rimGeometry,offset} from "./siteGeometry";
 import {chinarTrees} from "./chinarTrees";
-import {courtyardTrees,noticeKiosk} from "./libraryLawn";
+import {courtyardTrees} from "./libraryLawn";
 
 const cfg:LandmarksConfig=structuredClone(settings);
 cfg.fieldFence.baseHeightM=seatBackHeight;
@@ -124,23 +124,15 @@ function gateGarden(b:Batch){
 function courtyardPlanting(b:Batch){
   const rnd=randomSequence(108);
   const up=new V(0,1,0);
-  // Trailing ivy shares the garden's alpha-tested cards and visibility.
-  for(let i=0;i<26;i++){
-    const t=i/25,angle=noticeKiosk.turn;
-    const u=1.08+.19*Math.sin(t*5)+rnd()*.12,d=.5+(rnd()-.5)*.13;
-    const pos=new V(noticeKiosk.x+u*Math.cos(angle)+d*Math.sin(angle),
-      3.11-1.73*t,noticeKiosk.z-u*Math.sin(angle)+d*Math.cos(angle));
-    const size=.28+rnd()*.25;
-    b.add("Court foliage",()=>mergeGeometries([new T.PlaneGeometry(),new T.PlaneGeometry().rotateY(Math.PI/2)]),
-      "canopy",pos,new V(size,size,size),yaw(angle+rnd()-.5),true,[0x356123,0x508133,0x679443][i%3]);
-  }
+  // Keep the existing tree seed sequence after removing the kiosk ivy.
+  for(let i=0;i<26*4;i++)rnd();
   function limb(a:Vec,end:Vec,r:number){
     const v=end.clone().sub(a);
     b.add("Court bark",()=>new T.CylinderGeometry(.46,1,1,9),"bark",
       a.clone().lerp(end,.5),new V(r,v.length(),r),new T.Quaternion().setFromUnitVectors(up,v.normalize()));
   }
-  for(const [x,z,r,h] of courtyardTrees){
-    const cedar=h>5,base=cedar?.36:.34,count=cedar?125:38;
+  for(const [x,z,r,h,ground] of courtyardTrees){
+    const cedar=h>5,base=ground??(cedar?.36:.34),count=cedar?125:38;
     limb(new V(x,base,z),new V(x,base+h*.91,z),r);
     for(let j=0;j<7;j++){
       const a=j*2.4,y=base+h*(.32+j*.05);
@@ -230,7 +222,7 @@ function westWall(b:Batch,path:SiteFeature){
     b.box("brick",at(post,1.535),.55,3.07,.55,angle,true);
     for(const [h,w] of [[3.11,.67],[3.18,.61],[3.23,.56]])
       b.box("trim",at(post,h),w,.075,w,angle);
-    const hinge=at(s+sign*half,0),rot=angle-(sign<0?deg(swingDeg):0);
+    const hinge=at(s+sign*half,0),rot=angle+sign*deg(swingDeg);
     const leaf=frame(hinge.x,hinge.z,rot),width=half-.022;
     const center=sign*width/2;
     // The same transforms position the solid leaves and their walk obstacles.
@@ -289,7 +281,7 @@ export function bikeStripes(road:SiteFeature,stripe:(p:Vec,q:Vec,divider:boolean
   const dir=end.clone().sub(start).normalize(), west=new V(dir.z,0,-dir.x);
   const length=start.distanceTo(end);
   const at=(s:number,inset:number)=>start.clone().addScaledVector(dir,s)
-    .addScaledVector(west,(road.widthM??6.61)/2-inset).setY(road.elevationM+.008);
+    .addScaledVector(west,(road.widthM??6.61)/2-.9-inset).setY(road.elevationM+.008);
   const c=cfg.guardCabin;
   const hut=new V(c.x,0,c.z).sub(start).dot(dir);
   for(const [a,d] of [[5,hut-4.5],[hut+4.5,length-3]]){

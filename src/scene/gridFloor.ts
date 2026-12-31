@@ -1,3 +1,4 @@
+import {cutCourt} from "./libraryLawn";
 ﻿import * as T from "three";
 
 export function layout(width:number, height:number, cell:number) {
@@ -34,6 +35,7 @@ export function gridFloor(g:Grid, anisotropy:number) {
   const {cols,rows,cell,west,north} = g;
   const floor = new T.Mesh(new T.PlaneGeometry(cols*cell,rows*cell),
     new T.MeshStandardMaterial({color:0xe6e9ed,roughness:1,depthWrite:false}));
+  cutCourt(floor.material);
   floor.renderOrder=-5;
   floor.receiveShadow=true;
   floor.position.y=-.01;
@@ -82,6 +84,7 @@ export function gridFloor(g:Grid, anisotropy:number) {
     map.anisotropy=anisotropy;
     const tile=new T.Mesh(new T.PlaneGeometry(w*cell,h*cell),
       new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,depthTest:true}));
+    cutCourt(tile.material);
     tile.rotation.x=-Math.PI/2;
     tile.position.set(west+(c+w/2)*cell,.02,north+(r+h/2)*cell);
     tile.renderOrder=2;

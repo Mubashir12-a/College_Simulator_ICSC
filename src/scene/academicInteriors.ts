@@ -208,7 +208,17 @@ export function academicPlan(entry:BuildingEntry){
         if(holes)for(const u of cores){
           if(u<a||u>c)continue;
           box(slab,edge,y-.2,b,u-1.65-edge,.2,d-b);
-          box(slab,u-1.65,y-.2,b,3.3,.2,start-b);
+          if(rcc && y===16){
+            // Separate lift opening in the roof bay ahead of the stairwell.
+            const z=start-3.2;
+            box(slab,u-1.65,y-.2,b,3.3,.2,z-b);
+            for(const x of [u-1.65,u+1]){
+              box(slab,x,y-.2,z,.65,.2,2);
+            }
+            box(slab,u-1.65,y-.2,z+2,3.3,.2,1.2);
+            for(const x of [u-1.1,u+1])box(slab,x,y,z-.1,.1,.24,2.2);
+            for(const v of [z-.1,z+2])box(slab,u-1,y,v,2,.24,.1);
+          }else box(slab,u-1.65,y-.2,b,3.3,.2,start-b);
           box(slab,u-1.65,y-.2,stop,3.3,.2,d-stop);
           edge=u+1.65;
         }
@@ -318,7 +328,13 @@ export function academicPlan(entry:BuildingEntry){
       }
     }
     floor(levels*storey,false);
-    if(rcc)floor(16,false);
+    if(rcc){
+      floor(16,true);
+      for(const u of cores){
+        for(const x of [u-1.75,u+1.65])box("rcc",x,16,start-.1,.1,.24,stop-start+.2);
+        for(const z of [start-.1,stop])box("rcc",u-1.65,16,z,3.3,.24,.1);
+      }
+    }
   }
   return {id,basis,levels,cores,start,stop,turn,entryX,door,lip,walls,build,elevation};
 }

@@ -14,6 +14,8 @@ const V=T.Vector3;
 type Surface={colors:number[];positions:number[];uv:number[];indices:number[];ranges:{end:number;id:string}[]};
 export function eastSouthBuildings(entries:BuildingEntry[],palette:BuildingPalette,buildLibrary=libraryBuilding,buildHeritage=northHeritageBlock,buildNE=neSportsCorner,buildCourt=libraryCourtyardBuildings){
   const group=new T.Group();
+  const solarFaces:{id:string;points:T.Vector3[];pg:boolean}[]=[];
+  let streetRoof=false;
   const academic=academicBatch(group,palette);
   const surfaces=new Map<Finish,Surface>();
   const screens=new Map<Finish,[number,number][]>();
@@ -43,10 +45,12 @@ export function eastSouthBuildings(entries:BuildingEntry[],palette:BuildingPalet
     };
     const tints:Partial<Record<Finish,T.Color>>=grey?{
       grey:tint(0xeceeed,0xdbe0e4),fascia:tint(0xb2b9c0,0xf5f1e6),
-      teal:tint(0x2c6458,0x2d5e55),frame:tint(0x38231c,0x272e32)
-    }:dormer?{plaster:new T.Color(0xeee6bc),teal:tint(0x6ea394,0x2d5e55),stone:tint(0xb59876,0xc2a378)}:
-      west?{plaster:new T.Color(0xe5e5df),teal:tint(0x4f6d6b,0x2d5e55),slate:tint(0x4c5256,0x96a0a8)}:
+      teal:tint(0x186451,0x2d5e55),frame:tint(0x38231c,0x272e32)
+    }:dormer?{plaster:new T.Color(0xeee6bc),teal:tint(0x21715f,0x2d5e55),stone:tint(0xb59876,0xc2a378)}:
+      west?{plaster:new T.Color(0xe5e5df),teal:tint(0x256757,0x2d5e55),slate:tint(0x4c5256,0x96a0a8)}:
       heritage?{emerald:tint(0x296b54,0x2a7859)}:preset==="library_memorial"?{frame:tint(0x193846,0x272e32)}:frame?{rcc:tint(0x8c8a84,0xaaa69d)}:{};
+    if(twoTier){tints.cream=new T.Color(1.12,1.14,1.19);tints.teal=tint(0x187458,0x2d5e55)}
+    if(northeast)tints.silver=tint(entry.footprint.length===6?0x4ea649:0x717d79,0xbcc4c0);
     const scale=quad||heritage||northeast||court?1:entry.heightM/(preset==="library_memorial"?14.8:frame?16.8:twoTier?18.5:grey?18.2:west?15.6:15.2);
     function face(f:Finish|"ribbon",points:P[],custom?:number[][]){
       if(plan&&f==="glass")f="academicGlass";
@@ -65,6 +69,11 @@ export function eastSouthBuildings(entries:BuildingEntry[],palette:BuildingPalet
       }
       const start=surface.positions.length/3;
       const vertices=points.map(([x,y,z])=>basis.world([x,plan?1.52+(inside?y:y*scale):y<0?y:y*scale,z]));
+      const pg=preset==="library_mgmt_veranda";
+      if((streetRoof||pg)&&points.length===4&&(f==="silver"||f==="oxideRedRoofMat")
+        &&points[2][1]-points[0][1]>1.8&&(!pg||points[0][1]===7.4)
+        &&(pg||points[0][2]>points[3][2]&&(points[0][0]>-25||f==="oxideRedRoofMat")))
+        solarFaces.push({id:entry.id,points:vertices,pg});
       const u=f==="glass"?1:vertices[0].distanceTo(vertices[1])/3.6;
       const v=f==="glass"?1:vertices[0].distanceTo(vertices[vertices.length-1])/3.6;
       const tex=custom??[[0,0],[u,0],[u,v],[0,v]];
@@ -120,11 +129,18 @@ export function eastSouthBuildings(entries:BuildingEntry[],palette:BuildingPalet
     }
     function sideWalls(eaves:number,stories:number){
       // Set the side and rear glass behind actual wall returns.
-      const count=west?3:Math.max(3,Math.round(D/4.4)), step=(D-1.8)/count;
       for(const right of [false,true]){
+        const count=grey&&!right?7:west?3:Math.max(3,Math.round(D/4.4)),step=(D-1.8)/count;
         const edge=(depth:number)=>right?L-depth:0;
         for(let i=0;i<count;i++){
           const z=.9+i*step,w=step*.53;
+          if(grey&&!right&&i===3){
+            box("bronze",-.16,0,z,.46,eaves,step);
+            box("glass",-.19,0,z+.13,.03,eaves,step-.26);
+            for(let k=0;k<12;k++)box("frame",-.215,k*eaves/12,z+.13,.05,.046,step-.26);
+            for(const dz of [.13,step/2,step-.18])box("bronze",-.217,0,z+dz,.05,eaves,.05);
+            continue;
+          }
           const porch=grey&&right&&i<2;
           for(let j=porch?1:0;j<stories;j++){
             const h=eaves/stories,y=j*h;
@@ -217,7 +233,12 @@ export function eastSouthBuildings(entries:BuildingEntry[],palette:BuildingPalet
       box("frame",x-.08,high-.015,z-.08,L-2*x+.16,.072,D-2*z+.16);
       for(let i=0;i<6;i++) windowBay(4.3+i*(L-8)/6,16.02,z-.08,(L-8)/6-.62,.43,3);
       box("clay",2.57,16.59,3.87,L-5.14,.056,D-7.74);
-      hipped(2.62,3.92,L-5.24,D-7.84,16.73,1.77);
+      const halfRun=D/2-3.92;
+      for(const sign of [-1,1])box(metal,2.62,sign<0?16.73:18.5,D/2+(sign<0?-halfRun:0),L-5.24,.1,halfRun,0,-sign*1.77);
+      for(const x of [2.86,L-2.86]){
+        const gable:P[]=[[x,16.58,3.92],[x,16.58,D-3.92],[x,18.5,D/2]];
+        face("dado",x<L/2?gable:gable.reverse(),[[0,0],[halfRun/1.8,0],[halfRun/3.6,.55]]);
+      }
     }
 
     function southBlocks(){
@@ -447,7 +468,7 @@ export function eastSouthBuildings(entries:BuildingEntry[],palette:BuildingPalet
     if(quad||heritage){
       tints.plaster=new T.Color(0xeaece8);
       parts+=northQuadrangles(heritage,face);
-      if(heritage)parts+=buildHeritage(entry.footprint,face,value=>screening=value);
+      if(heritage){streetRoof=true;parts+=buildHeritage(entry.footprint,face,value=>screening=value);streetRoof=false;}
     }
     else if(court) parts+=buildCourt(entry,face);
     else if(northeast) parts+=buildNE(entry,face);
@@ -513,7 +534,7 @@ export function eastSouthBuildings(entries:BuildingEntry[],palette:BuildingPalet
   triangles+=repeated.triangles;
   const details=courtyardDetails(group,palette,
     entries.find(e=>e.facadePreset==="north_heritage_block")?.id,
-    entries.find(e=>e.facadePreset==="north_quad_west")?.id);
+    entries.find(e=>e.facadePreset==="north_quad_west")?.id,solarFaces);
   triangles+=details.triangles;
   function identify(hit:T.Intersection){
     if(hit.object.userData.owners)return hit.object.userData.owners[hit.instanceId??0] as string;
