@@ -146,15 +146,26 @@ removes the population, and returning starts a new session.
 | Main Gate | A car enters, students walk together and a pair discuss a paper. |
 | Scooter parking | A scooter with a passenger passes. After about 13 seconds a second rider mounts and sets off if the lane is clear. |
 | North car park | Watch the north aisle for the arriving car after about 45 seconds. Pedestrians and the player can delay parking. |
-| Playing Field | A staff member addresses a group of students. |
-| Classroom | Students write at the desks while a teacher gestures by the board. |
-| Department gate | Two students open the steel grille as you approach and walk through it. |
+| Playing Field | A sports instructor and two professors take turns addressing students. Look toward each staff member from nearby to see their name or role. |
+| Classroom | The room stays empty for layout inspection. |
+| Department gate | The steel grille opens automatically as you approach. |
 
 Keep finished buildings and landmarks enabled for the corresponding scenes.
 At the start of each walk, `src/life/campusAdapter.ts` resolves the live
-entrance ribbon, footpaths, marked bays, building presets, doors and desks.
+entrance ribbon, footpaths, marked bays, building outlines and presets.
 It reads the field polygon from the layout configuration. Missing amenities
 skip their activities. Unavailable start views fall back to the normal entrance.
+
+Pedestrians stay outdoors while interiors are under development. Spawn and
+movement checks keep them clear of building outlines even at unlocked doors.
+The classroom start still uses the first desk row to position the player.
+
+The field scene uses the college's [Commerce](https://islamiacollege.co.in/Dept_Commerce.aspx)
+and [Computer Applications](https://islamiacollege.co.in/Dept_ComputerApp.aspx)
+directories for faculty names. The [Physical Education department](https://islamiacollege.co.in/Department_info.aspx?id=12)
+inspired the sports role. The characters are stylized, and their gestures and
+activities are fictional. The supplied ground photo informed the open circle,
+clothing and sun hat. No reference media is loaded at runtime.
 
 The route planner still assumes an entrance ribbon leading to the north aisle,
 a diagonal parking layout, and the existing heritage passage. Recheck the
@@ -170,9 +181,7 @@ life time measures JavaScript updates only. Use the actual target device for
 FPS testing. The renderer follows the browser refresh rate.
 
 Characters share four mesh detail levels and borrow rigs when in view.
-Three class rosters rotate every three simulation minutes in inactive rooms.
-Nearby classrooms keep their occupants until the player moves away. Parked
-vehicles use shared instances and distant simplified models. Touch devices
+Parked vehicles use shared instances and distant simplified models. Touch devices
 start with fewer parked vehicles and a shorter visibility radius. Sustained
 slow frames reduce detail, visibility and resolution during Walk mode. The
 editor gets its original resolution back when Walk ends.
@@ -183,7 +192,8 @@ editor gets its original resolution back when Walk ends.
   skinned meshes. Keep the named joints and character ordering in sync with
   `src/life/people.ts` and the population assignments in `src/life/campus.ts`.
 - `node tools/check-life.mjs` exercises both population settings, the rig,
-  gate, vehicle routes, spawn clearance and cleanup using a simplified ground
+  faculty labels, outdoor placement, gate, vehicle routes, spawn clearance and
+  cleanup using a simplified ground
   sampler. Add `--bench` for a 600-sample CPU benchmark after warmup. It
   measures simulation and scene matrix updates without a WebGL renderer.
   Also run `npm run typecheck` and `npm run build`.

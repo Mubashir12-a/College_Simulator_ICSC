@@ -37,16 +37,41 @@ function ribbon(feature?:SiteFeature){
   return {at,length,width:feature.widthM??6,yaw:Math.atan2(-segments[0].dx,-segments[0].dz)};
 }
 
-function classrooms(entries:BuildingEntry[]){
-  const blocks=[];
+function classroomView(entries:BuildingEntry[]){
   for(const entry of entries){
     const plan=academicPlan(entry);
     if(!plan||plan.id===1)continue;
     const rooms:Room[]=[];
     plan.build(()=>{},()=>{},rooms);
-    if(rooms.length&&rooms[0].seats.length>=2)blocks.push({plan,rooms});
+    if(!rooms.length||rooms[0].seats.length<2)continue;
+    const p=rooms[0].seats[0].clone().lerp(rooms[0].seats[1],.5);
+    const q=plan.basis.world([0,0,1]).sub(plan.basis.world([0,0,0])).normalize();
+    return {spawn:[p.x+q.x*5.23,p.z+q.z*5.23] as Corner,yaw:Math.atan2(q.x,q.z)};
   }
-  return blocks;
+}
+
+// Doorways are open to players. Pedestrians keep a shoulder's clearance
+// from every live building outline, including entrances and open passages.
+function outdoorSpace(entries:BuildingEntry[]){
+  const buildings=entries.map(({footprint})=>{
+    const xs=footprint.map(p=>p[0]),zs=footprint.map(p=>p[1]);
+    return {footprint,left:Math.min(...xs)-.34,right:Math.max(...xs)+.34,
+      top:Math.min(...zs)-.34,bottom:Math.max(...zs)+.34};
+  });
+  return (x:number,z:number)=>{
+    for(const {footprint,left,right,top,bottom} of buildings){
+      if(x<left||x>right||z<top||z>bottom)continue;
+      if(contains(footprint,x,z))return false;
+      let [a,b]=footprint[footprint.length-1];
+      for(const [u,v] of footprint){
+        const dx=u-a,dz=v-b;
+        const t=T.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);
+        if((x-a-dx*t)**2+(z-b-dz*t)**2<.34**2)return false;
+        a=u;b=v;
+      }
+    }
+    return true;
+  };
 }
 
 function bayCollector(result:Bay[],spacing:number){
@@ -91,9 +116,8 @@ export function readCampus(buildings:BuildingEntry[],entries:Map<string,SiteFeat
   const left=Math.min(...xs),top=Math.min(...zs);
   const width=Math.max(...xs)-left,height=Math.max(...zs)-top;
   const turf=(u:number,v:number):Corner=>[left+u*width,top+v*height];
-  const blocks=classrooms(buildings);
+  const outside=outdoorSpace(buildings);
   const heritage=buildings.some(b=>b.facadePreset==="north_heritage_block"&&b.renderMode==="pbr");
-  const westQuad=buildings.some(b=>b.facadePreset==="north_quad_west"&&b.renderMode==="pbr");
   const library=buildings.find(b=>b.facadePreset==="library_memorial");
   function view(id:string){
     if(id==="grille"&&heritage)return gateView;
@@ -107,14 +131,9 @@ export function readCampus(buildings:BuildingEntry[],entries:Map<string,SiteFeat
         if(contains(north.points,...spawn))return {spawn,yaw:yaw-Math.PI-.3};
       }
     }
-    if(id==="class"&&blocks.length){
-      const {rooms,plan}=blocks[0];
-      const p=rooms[0].seats[0].clone().lerp(rooms[0].seats[1],.5);
-      const q=plan.basis.world([0,0,1]).sub(plan.basis.world([0,0,0])).normalize();
-      return {spawn:[p.x+q.x*5.23,p.z+q.z*5.23] as Corner,yaw:Math.atan2(q.x,q.z)};
-    }
+    if(id==="class")return classroomView(buildings);
     if(id==="field"&&contains(field,...turf(.2,.5)))return {spawn:turf(.2,.5),yaw:-Math.PI/2};
   }
-  return {view,blocks,heritage,westQuad,library,road:usable,lane,west,footpath,gate,angle,connected,
+  return {view,outside,heritage,library,road:usable,lane,west,footpath,gate,angle,connected,
     config,bikes,cars,north,turf,field};
 }

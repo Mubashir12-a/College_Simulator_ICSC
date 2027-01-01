@@ -9,15 +9,16 @@ import {writeFile} from 'node:fs/promises';
 const V=T.Vector3, ink=0x1a1b23, white=0xe9e9e6;
 function character(name,id){
   const scarf=name.startsWith('scarf')||name==='lecturer';
-  const staff=['professor','lecturer','staff'].includes(name);
+  const speaker=name==='coach',lecturer=name==='lecturer',professor=name==='professor';
+  const staff=speaker||lecturer||professor||name==='staff';
   const guard=name==='guard', tie=!scarf&&!staff&&!guard&&id!==1;
   const bag=['student','casual','scarf','scholar'].includes(name);
-  const rolled=id%2===1&&!scarf;
-  const skin=[0xbb7954,0x995837,0xcc926b,0xa56444,0xcd8965][id%5];
-  const hair=staff?0x4b4441:0x20191a;
-  const cloth=({guard:0x507766,professor:0x95b3cd,staff:0xc6ac8e,lecturer:0x804052,scarf:0x242737,scarfGrey:0x3c424e})[name]??0xedeff2;
-  const wrap=({lecturer:0xc69185,scarfGrey:0x9493a1})[name]??0x191b26;
-  const trouser=[0x252831,0x3d4149,0x181b25,0x4a4c53][id%4];
+  const rolled=(staff||id%2===1)&&!scarf;
+  const skin=speaker?0xb77c5c:professor?0xb98365:[0xbb7954,0x995837,0xcc926b,0xa56444,0xcd8965][id%5];
+  const hair=speaker?0xc8c4b9:professor?0x6b6866:0x241d1c;
+  const cloth=({guard:0x507766,professor:0xe7e5de,coach:0x6286ae,staff:0x263e60,lecturer:0x99324c,scarf:0x242737,scarfGrey:0x3c424e})[name]??0xedeff2;
+  const wrap=({lecturer:0xbd635e,scarfGrey:0x9493a1})[name]??0x191b26;
+  const trouser=speaker?0x746556:[0x252831,0x3d4149,0x181b25,0x4a4c53][id%4];
   const accent=[0x354d65,0x753b35,0x425347,0x353349][id%4];
   const bones=[],positions=[],colors=[],indices=[],weights=[],faces=[];
   function joint(key,x,y,z,parent){
@@ -76,7 +77,7 @@ function character(name,id){
   loft(spine,cloth,0,[[.987,.146,.105],[1.025,.173,.128],[1.05,.161,.117],[1.082,.168,.115],[1.14,.16,.106],[1.24,.176,.115],[1.32,.195,.125],[1.39,.208,.11],[1.434,.184,.09],[1.472,.078,.073]],28,null,shirt);
   loft(spine,skin,0,[[1.44,.059,.06],[1.52,.054,.055],[1.57,.064,.055]]);
   if(scarf){
-    loft(hips,cloth,0,[[.693,.224,.161],[.76,.212,.155],[.96,.178,.138],[1.09,.163,.118]],24,null,shirt);
+    loft(hips,cloth,0,[[.693,.235,.185],[.76,.224,.18],[.96,.195,.163],[1.09,.166,.122]],24,null,shirt);
     loft(spine,wrap,0,[[1.27,.109,.116,.03],[1.34,.161,.134,.014],[1.425,.197,.123],[1.495,.107,.095],[1.56,.09,.089]],24,null,shirt);
   }else{
     loft(hips,ink,0,[[.976,.16,.116],[1.014,.16,.116]]);
@@ -97,6 +98,12 @@ function character(name,id){
     loft(spine,seam,-.098,[[1.323,.047,.009,.114],[1.328,.047,.009,.114]]);
     if(staff)loft(spine,ink,-.087,[[1.312,.006,.005,.12],[1.363,.006,.005,.12]]);
   }
+  if(name==='staff'){
+    for(let i=0;i<6;i++){
+      const y=1.078+i*.058,w=.171+.035*i/5;
+      loft(spine,0xbed1db,0,[[y,w,.127],[y+.022,w,.127]],24);
+    }
+  }
   if(bag){
     loft(spine,ink,0,[[.965,.12,.063,-.176],[.996,.174,.097,-.187],[1.314,.172,.108,-.183],[1.392,.14,.086,-.179],[1.426,.086,.053,-.17]]);
     loft(spine,accent,0,[[1,.125,.04,-.26],[1.04,.153,.056,-.26],[1.2,.142,.052,-.26],[1.235,.123,.028,-.26]]);
@@ -104,22 +111,51 @@ function character(name,id){
   }
   // Face profile, cheek planes, eyelids and hairline.
   loft(head,skin,0,[[1.519,.029,.037,.059],[1.535,.055,.066,.031],[1.57,.071,.087,.015],[1.616,.08,.096,.006],[1.633,.08,.092,.003],[1.653,.081,.101,.002],[1.704,.079,.093],[1.738,.055,.076],[1.752,.019,.045]],24,null,(p,a,i)=>{
-    if(i===3)p.z+=.006*Math.sin(2*a)**2;
-    return i===4?.79:1;
+    const cheek=Math.sin(2*a)**2;
+    if(i===3)p.z+=.006*cheek;
+    if(!staff)return i===4?.79:1;
+    // Vary the jaw, cheekbones and temples independently. Flatten the
+    // eye plane behind the lids and shade the recesses under the brow.
+    const jaw=lecturer?.89:professor?1.12:speaker?.98:1.18;
+    const width=lecturer?1.03:professor?1.02:speaker?.98:1.08;
+    p.x*=T.MathUtils.lerp(jaw,width,T.MathUtils.smoothstep(i,1,3));
+    if(i===3)p.z+=cheek*(lecturer?.004:.001);
+    if(i===4&&p.z>.04)p.z+=cheek*.008;
+    if(i===5&&p.z>.04)p.z+=cheek*.006;
+    return i===4?.68:i===3?.93:i<=1?.84:1;
   });
-  loft(head,dark(skin,.95),0,[[1.586,.014,.01,.104],[1.596,.016,.016,.109],[1.636,.007,.011,.093]]);
+  const bridge=speaker?.132:professor?.129:lecturer?.119:.125;
+  const nose=lecturer?.013:staff?.018:.016;
+  loft(head,dark(skin,.95),0,[[1.585,nose*.8,.01,.104],[1.594,nose,.013,bridge-.013],
+    [1.603,nose*.65,.014,bridge-.016],[1.641,.007,.009,.093]]);
+  const glasses=speaker||professor||name==='scholar';
+  const frame=professor?0x393e44:0x292632;
+  if(glasses)oval(head,frame,0,1.632,.116,.012,.002,.002);
   for(const s of [-1,1]){
-    oval(head,skin,s*.079,1.603,.001,.012,.025,.014);
-    oval(head,dark(skin,.59),s*.012,1.591,.115,.005,.002,.003);
-    oval(eyes,0xc0ada1,s*.032,1.626,.092,.017,.006,.005,s*.09);
-    oval(eyes,0x291e1b,s*.032,1.626,.096,.006,.006,.003);
-    oval(head,hair,s*.033,1.645,.097,.025,.004,.005,-s*.114);
-    oval(eyes,0xffefe3,s*.032+.002,1.628,.099,.0016,.0016,.001);
-    if(staff||name==='scholar'){
-      oval(head,ink,s*.034,1.626,.104,.03,.019,.003);
-      oval(head,0x45505a,s*.034,1.626,.107,.028,.017,.002);
-      oval(head,ink,0,1.63,.105,.01,.002,.002);
-      oval(head,ink,s*.067,1.63,.054,.003,.003,.054);
+    if(!scarf)oval(head,skin,s*.079,1.603,.001,.012,.025,.014);
+    oval(head,dark(skin,.59),s*nose*.65,1.591,bridge-.01,.005,.002,.003);
+    const eye=s*.032;
+    oval(eyes,0xddd0c1,eye,1.626,.092,.016,.0056,.005,s*.09);
+    oval(eyes,0x37251d,eye,1.626,.096,.006,.0057,.003);
+    oval(eyes,0x17181c,eye,1.626,.098,.003,.0036,.002);
+    oval(eyes,0xffefe3,eye+.002,1.628,.1,.0015,.0015,.001);
+    oval(eyes,dark(skin,.55),eye,1.631,.094,.017,.0014,.003,s*.075);
+    const brow=speaker?0x736660:hair;
+    oval(head,brow,s*.03,1.645,.098,.021,lecturer?.003:.004,.004,s*.12);
+    oval(head,brow,s*.05,1.644,.088,.012,.003,.004,-s*.32);
+    if(glasses){
+      // Hollow rims, so the eyes and blinks remain visible behind them.
+      const h=speaker?.02:.016;
+      const rings=Array.from({length:25},(_,i)=>[i,.002,.002]);
+      loft(head,frame,0,rings,6,null,(p,a,i)=>{
+        const t=i*Math.PI/12;
+        const u=Math.cos(t),v=Math.sin(t);
+        p.x=s*.035+(.029+.002*Math.sin(a))*u;
+        p.y=1.626+(h+.002*Math.sin(a))*v;
+        p.z=.111-s*.006*u+.002*Math.cos(a);
+      });
+      loft(head,frame,0,[[1.626,.009,.002,.105],[1.631,.009,.002,.105]],8,null,p=>{p.x+=s*.07});
+      oval(head,frame,s*.078,1.629,.054,.0026,.0026,.055);
     }
   }
   if(scarf){
@@ -130,16 +166,32 @@ function character(name,id){
     loft(head,hair,0,[[1.563,.075,.066,-.032],[1.65,.086,.109],[1.699,.092,.114],[1.74,.081,.101],[1.763,.046,.079],[1.77,.012,.034]],28,null,(p,a,i)=>{
       if(i<2)p.y+=Math.max(0,Math.cos(a)*1.6)*(i?.021:.084);
       p.y+=Math.sin(a*7)*.004;p.x+=i*.002*(id%3-1);
-      return .84+.16*Math.sin(11*a);
+      const grey=professor?.73*Math.sin(a)**4*(1-i/5):0;
+      return .84+.16*Math.sin(11*a)+grey;
     });
-    if(!guard)for(let j=-4;j<=4;j++)oval(head,hair,j*.017,1.719+.013*Math.cos(j),.07-j*j*.002,.018,.042+id%3*.008,.036,-.65+id%3*.52);
-    else{
+    if(speaker){
+      // Broad cotton sun hat and stitched band from the ground reference.
+      loft(head,0xe8e6db,0,[[1.692,.164,.174],[1.699,.167,.177],[1.708,.104,.121],
+        [1.786,.093,.108],[1.797,.077,.089]],36,null,(p,a,i)=>{
+        if(i<2)p.y+=.012*Math.sin(a)**2;
+        return i===0?.68:1;
+      });
+      loft(head,0x777975,0,[[1.71,.106,.123],[1.723,.104,.122]],32);
+    }else if(!guard&&!professor)for(let j=-4;j<=4;j++)oval(head,hair,j*.017,1.719+.013*Math.cos(j),.07-j*j*.002,.018,.042+id%3*.008,.036,-.65+id%3*.52);
+    else if(guard){
       oval(head,cloth,0,1.736,0,.098,.056,.116);
       oval(head,ink,0,1.702,.101,.088,.007,.068);
     }
-    if(id%3!==0||staff){
-      loft(head,hair,0,[[1.504,.032,.042,.051],[1.527,.064,.079,.024],[1.554,.071,.089,.014],[1.582,.075,.083,.007]],20,null,(p,a,i)=>{
-        p.y+=i*.017*(1-Math.max(0,Math.cos(a)));return .86+.14*Math.cos(a*13);
+    if(speaker){
+      loft(head,hair,0,[[1.411,.025,.021,.099],[1.431,.045,.034,.088],
+        [1.502,.067,.062,.058],[1.545,.077,.084,.024],[1.562,.079,.089,.009]],32,null,(p,a,i)=>{
+        p.y+=.014*Math.cos(9*a)*(1-i/4)+.065*(1-Math.max(0,Math.cos(a)))**2;
+        return .82+.1*Math.cos(13*a)+.08*Math.sin(7*a);
+      });
+      for(const s of [-1,1])oval(head,hair,s*.016,1.577,.104,.018,.005,.006,-s*.18);
+    }else if(id%3!==0||professor){
+      loft(head,hair,0,[[1.505,.036,.042,.051],[1.527,.067,.08,.026],[1.551,.074,.092,.015],[1.578,.079,.089,.007]],20,null,(p,a,i)=>{
+        p.y+=i*(.024*(1-Math.max(0,Math.cos(a)))-.006);return .86+.14*Math.cos(a*13);
       });
       for(const s of [-1,1])oval(head,hair,s*.014,1.577,.104,.018,.005,.005,-s*.21);
     }
@@ -148,7 +200,7 @@ function character(name,id){
   for(const s of [-1,1]){
     const leg=joint('Hip'+s,s*.093,0,0,hips),knee=joint('Knee'+s,0,-.43,0,leg),foot=joint('Foot'+s,0,-.41,0,knee);
     loft(leg,trouser,s*.093,[[.079,.074,.078],[.113,.077,.079],[.143,.069,.063],[.175,.075,.074],[.23,.068,.063],[.36,.076,.079,-.013],[.461,.07,.075],[.5,.077,.084],[.54,.072,.082],[.71,.087,.1],[.873,.09,.111],[.968,.073,.098]],16,y=>[knee,T.MathUtils.smoothstep(.5-y,-.08,.08)],shirt);
-    const shoe=id%3?0x222329:0xb8b9bb;
+    const shoe=staff&&!speaker||id%3?0x222329:0xb8b9bb;
     loft(foot,shoe,s*.093,[[.026,.067,.145,.06],[.067,.064,.141,.057],[.093,.061,.098,.023],[.137,.055,.066]],16);
     loft(foot,id%3===1?ink:white,s*.093,[[.003,.064,.142,.06],[.012,.068,.15,.058],[.034,.067,.147,.058]]);
     for(let i=0;i<4;i++)oval(foot,white,s*.093,.103-.007*i,.074+i*.015,.039,.003,.003);
@@ -193,6 +245,6 @@ globalThis.FileReader=class {
   async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend();}
 };
 const scene=new T.Scene();
-['student','casual','scholar','uniform','scarf','scarfGrey','professor','lecturer','staff','guard'].forEach((name,id)=>scene.add(character(name,id)));
+['student','casual','scholar','uniform','scarf','scarfGrey','professor','lecturer','staff','guard','coach'].forEach((name,id)=>scene.add(character(name,id)));
 const glb=await new GLTFExporter().parseAsync(scene,{binary:true});
 await writeFile(new URL('../public/models/campus.glb',import.meta.url),new Uint8Array(glb));

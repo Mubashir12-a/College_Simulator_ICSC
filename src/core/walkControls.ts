@@ -119,7 +119,7 @@ export function enterWalk(engine:Engine, buildings:Iterable<BuildingEntry>,
     }else foot=getGroundElevationAt(p.x,p.z,foot);
     ground=T.MathUtils.damp(ground,foot,12,dt);
     p.y=ground+1.7;
-    const label=`Elev: +${ground.toFixed(2)} m`;
+    const label=life?.faculty||`Elev: +${ground.toFixed(2)} m`;
     if(readout.textContent!==label) readout.textContent=label;
   });
 

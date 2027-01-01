@@ -2,7 +2,7 @@
 import { runnerImport } from 'vite';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import { Scene,Vector3 } from 'three';
+import { Scene,Vector3,PerspectiveCamera } from 'three';
 
 const load=async path=>(await runnerImport('./src/'+path+'.ts',{configFile:false})).module;
 const data=async name=>JSON.parse(await readFile(new URL('../src/data/'+name+'.json',import.meta.url)));
@@ -88,8 +88,57 @@ for(const mobile of [false,true]){
   assert.equal(scene.getObjectByName('Arriving car'),undefined);
   missing.dispose();
   const map=readCampus(buildings,new Map(features.map(f=>[f.id,f])),config);
+  const [fx,fz]=map.view('field').spawn;
+  const eye=new PerspectiveCamera(65,16/9,.05,150);
+  const field=campusLife(scene,people,map,ground,false,true,undefined,eye);
+  const [sx,sz]=map.turf(.237,.5);
+  const focus=(x,z)=>{
+    eye.position.set(fx,ground(fx,fz)+1.7,fz);
+    eye.lookAt(x,ground(x,z)+1.45,z);
+    field.update(1/30,eye.position,move);
+  };
+  focus(sx,sz);
+  assert.match(field.faculty,/Sports/);
+  const huddle=scene.getObjectByName('Campus life').children.filter(o=>o.userData.faculty);
+  assert.equal(huddle.length,3);
+  for(const actor of huddle){
+    focus(actor.position.x,actor.position.z);
+    assert.equal(field.faculty,actor.userData.faculty,'look at each member of staff');
+  }
+  focus(fx-10,fz);
+  assert.equal(field.faculty,'','looking away clears the name');
+  field.dispose();
+
+  // A layout update can put a building over the gathering and across a
+  // walking route. Test without wall colliders to simulate an open entrance.
+  const block={...buildings[0],renderMode:'greybox',facadePreset:undefined,
+    footprint:[[sx-1,sz-2],[sx+1,sz-2],[sx+1,sz+13],[sx-1,sz+13]]};
+  const changed=readCampus([block],new Map(),config);
+  assert.ok(!changed.outside(sx,sz)&&!changed.outside(sx-1.15,sz));
+  const obstacle=campusLife(scene,people,changed,()=>0,false,true);
+  const free=(x,z,dx,dz)=>[x+dx,z+dz];
+  const observer=new Vector3(fx,1.7,fz);
+  for(let i=0;i<200;i++){
+    obstacle.update(.1,observer,free);
+    for(const actor of scene.getObjectByName('Campus life').children){
+      if(!actor.isSkinnedMesh)continue;
+      assert.ok(!actor.userData.faculty,'skip staff inside a new footprint');
+      const {x,z}=actor.position;
+      assert.ok(Math.abs(x-sx)>1||z<sz-2||z>sz+13,'walkers avoid the new building');
+    }
+  }
+  obstacle.dispose();
+
   const life=campusLife(scene,people,map,ground,true,true);
-  for(const id of ['class','grille','parking','north']){
+  function checkOutdoors(){
+    const root=scene.getObjectByName('Campus life');
+    root.traverseVisible(actor=>{
+      if(!actor.isSkinnedMesh)return;
+      const p=actor.getWorldPosition(new Vector3());
+      assert.ok(map.outside(p.x,p.z),actor.name+' is inside at '+p.toArray());
+    });
+  }
+  for(const id of ['class','grille','parking','north','field']){
     const {spawn:[x,z]}=map.view(id);
     assert.deepEqual(move(x,z,0,0,ground(x,z)),[x,z],id+' has static clearance');
     assert.ok(!life.blocks(x,z,ground(x,z)),id+' has dynamic clearance');
@@ -101,8 +150,25 @@ for(const mobile of [false,true]){
   const camera=new Vector3(x+3,2.965,z);
   for(let i=0;i<40;i++)life.update(.1,camera,move);
   assert.ok(!life.blocks(x,z,1.265),'open grille');
+  checkOutdoors();
+  const [cx,cz]=map.view('class').spawn;
+  camera.set(cx,ground(cx,cz)+1.7,cz);
+  for(let i=0;i<12;i++)life.update(.1,camera,move);
+  checkOutdoors();
+  camera.set(fx,1.7,fz);
+  for(let i=0;i<50;i++)life.update(.1,camera,move);
+  checkOutdoors();
+  const teacher=scene.getObjectByName('coach');
+  const staff=scene.getObjectByName('Campus life').children.find(o=>o.name==='staff');
+  const initial=staff.position.clone();
+  const angle=teacher.skeleton.getBoneByName('Head')??teacher.skeleton.bones.find(b=>b.name.startsWith('Head_'));
+  const heading=angle.quaternion.clone();
+  for(let i=0;i<20;i++)life.update(.1,camera,move);
+  assert.ok(initial.distanceTo(staff.position)>1,'staff walk across the ground');
+  assert.ok(heading.angleTo(angle.quaternion)>.02,'speaker scans the group');
   camera.set(-70,2,85);
   for(let i=0;i<560;i++)life.update(.1,camera,move);
+  checkOutdoors();
   const bay=map.cars[1].p;
   assert.ok(Math.hypot(car.position.x-bay.x,car.position.z-bay.z)<.1,'north bay reached');
   assert.ok(scooters.length===2&&scooters.every(s=>s.position.z>100),'scooters cleared arch');
